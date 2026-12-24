@@ -4,73 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#030813">
-  <meta name="description" content="用双手探索粒子圣诞树与五个礼盒世界。">
+  <meta name="description" content="用鼠标、触控板或手势探索粒子圣诞树与五个礼盒世界。">
   <title>圣诞 · 粒子空间</title>
-  <style>
-    body {
-      margin: 0;
-      overflow: hidden;
-      background: #030813;
-      color: #fff;
-    }
-    canvas {
-      display: block;
-      touch-action: none;
-    }
-    button {
-      position: fixed;
-      left: 50%;
-      bottom: 8%;
-      transform: translateX(-50%);
-      min-height: 48px;
-      padding: 14px 24px;
-      border: 1px solid #cbb482;
-      border-radius: 5px;
-      background: #172439;
-      color: #ffe5ab;
-      font: 17px system-ui, sans-serif;
-      cursor: pointer;
-    }
-    button:focus-visible {
-      outline: 2px solid #fff2cd;
-      outline-offset: 4px;
-    }
-    button:disabled {
-      cursor: wait;
-      opacity: .75;
-    }
-    #zoom-lock {
-      left: auto;
-      right: max(8%, env(safe-area-inset-right));
-      bottom: max(14%, env(safe-area-inset-bottom));
-      transform: none;
-      width: 60px;
-      height: 60px;
-      padding: 0;
-      border-radius: 50%;
-      background: #101c2de8;
-      color: #ffe5ab;
-    }
-    #zoom-lock svg { display: block; margin: auto; }
-    #zoom-lock .closed-shackle,
-    #zoom-lock[aria-pressed="true"] .open-shackle { display: none; }
-    #zoom-lock[aria-pressed="true"] .closed-shackle { display: inline; }
-    #zoom-lock[aria-pressed="true"] { background: #ffe5ab; color: #101c2d; }
-    #zoom-lock:hover,
-    #zoom-lock[data-hand-hover] { box-shadow: 0 0 0 4px #ffe5ab55, 0 0 22px #ffe5ab55; }
-    #error {
-      position: fixed;
-      bottom: 20px;
-      left: 20px;
-      max-width: calc(100% - 40px);
-      font: 14px system-ui, sans-serif;
-    }
-    video { display: none; }
-    [hidden] { display: none; }
-  </style>
+  <link rel="stylesheet" href="./winter.css">
 </head>
-<body>
-  <button id="start" type="button">开启摄像头</button>
+<body class="intro">
+  <button id="skip">跳过开场 <span aria-hidden="true">›</span></button>
+  <header>
+    <div class="signature"><svg viewBox="0 0 40 40" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M20 0Q21 18 37 20Q21 21 20 40Q19 21 3 20Q19 18 20 0"/><path d="M8 8L32 32M8 32L32 8" stroke="currentColor" stroke-width=".8"/></svg>Noël</div>
+    <div class="modes" role="group" aria-label="操作方式">
+      <button id="mouse" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 3l15 10-7 1-3 7z"/></svg>鼠标</button>
+      <button id="start" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6.5 13V6a1.5 1.5 0 0 1 3 0v5-7.5a1.5 1.5 0 0 1 3 0V11 5a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-12 5l-4-6a1.6 1.6 0 0 1 2.5-2z"/></svg><span>手势</span></button>
+    </div>
+  </header>
+  <button id="back" hidden>‹　返回圣诞树</button>
+  <footer>
+    <button id="replay" title="重播开场" aria-label="重播开场"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+    <div id="hint"></div>
+    <button id="reset" title="复位视角" aria-label="复位视角"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button>
+  </footer>
   <button id="zoom-lock" type="button" aria-label="锁定缩放" aria-pressed="false" hidden>
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path class="open-shackle" d="M8 11V7a4 4 0 0 1 8 0"/>
@@ -81,6 +33,6 @@
   </button>
   <p id="error" role="status"></p>
   <video muted playsinline></video>
-  <script type="module" src="./immersive.js?v=double-pinch-return"></script>
+  <script type="module" src="./immersive.js?v=winter-light"></script>
 </body>
 </html>

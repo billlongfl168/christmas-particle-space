@@ -1,22 +1,27 @@
 # 圣诞 · 粒子空间 / Christmas Particle Space
 
-用双手探索一棵粒子圣诞树，打开挂在树上的礼盒，进入五个微缩粒子世界。
+从一片金色星尘开始。粒子写出 *Merry Christmas*，一道星光掠过，圣诞树随之亮起。旋转树身，找到五只藏着微缩世界的礼盒。
 
-Explore a particle Christmas tree with your hands. Open its hanging gifts to enter five miniature particle worlds.
+Gold dust gathers into *Merry Christmas*. A spark sweeps across the lettering and lights up the tree. Rotate it to discover five gifts, each with a miniature world inside.
 
 ## 在线体验 / Live Demo
 
 **[点击体验圣诞树 / Open the Christmas Tree](https://billlongfl168.github.io/christmas-particle-space/)**
 
-直接用现代浏览器打开即可，无需安装 Python、下载代码或注册 GitHub。使用手势时，点击开启摄像头并允许访问。
+直接用现代浏览器打开即可，无需安装 Python、下载代码或注册 GitHub。使用手势时，选择右上角的「手势」并允许摄像头访问。
 
-Open the link in a modern browser. No Python installation, source download or GitHub account is required. To use gestures, enable the camera and grant permission.
+Open the link in a modern browser. No Python installation, source download or GitHub account is required. To use gestures, select 手势 (Gestures) and allow camera access.
+
+[![圣诞树粒子渲染 / Christmas tree particle render](docs/christmas-preview.jpg)](https://billlongfl168.github.io/christmas-particle-space/)
+
+*同一组场景生成器导出的 Blender 离线渲染，网页中的光照和粒子分布会略有不同。*  
+*Offline Blender render using particles from the scene generator. Lighting and particle placement vary in the live version.*
 
 ## 项目介绍 / Overview
 
-这是一个基于浏览器的交互式 3D 圣诞艺术项目。松针、树干、灯光、礼盒和场景物体通过粒子呈现，结合摄像头手部识别，支持旋转、缩放、开启礼盒和场景切换。
+这是一个基于浏览器的交互式 3D 圣诞艺术项目。松针、树干、灯光、礼盒和场景物体通过粒子呈现，可使用鼠标、触控板或摄像头手势，支持旋转、缩放、开启礼盒和场景切换。
 
-A browser-based interactive 3D Christmas artwork. Particles form the tree, lights, gifts and scene objects. Camera-based hand tracking supports rotation, zoom, gift opening and transitions between worlds.
+A browser-based interactive 3D Christmas artwork. Particles form the tree, lights, gifts and scene objects. Mouse, trackpad and hand controls support rotation, zoom, gift opening and transitions between worlds.
 
 项目采用静态 HTML 与原生 JavaScript 模块，无需 npm 安装或构建。  
 Built with static HTML and native JavaScript modules; no npm installation or build step is required.
@@ -52,23 +57,42 @@ Use localhost for local camera access. Remote hosting requires HTTPS and camera 
 
 ## 操作说明 / Controls
 
-先点击 **开启摄像头**，允许访问摄像头，让整只手进入画面，并先张开拇指和食指，再进行捏合。手势效果可能受光照、遮挡、设备和浏览器影响。
+**鼠标与触控板 / Mouse & trackpad**
 
-Click **开启摄像头 (Enable camera)** and grant camera access. Keep your whole hand in view, separating your thumb and index finger before pinching. Tracking quality depends on lighting, occlusion, device and browser.
+默认使用鼠标模式，无需开启摄像头。可点击右下角跳过开场，或在树景左下角重播。系统开启「减少动态效果」时会直接显示圣诞树。
 
-| 操作 / Action | 方法 / Gesture |
+Mouse mode is on by default. No camera is required. Skip the opening at the bottom right, or replay it from the bottom left in the tree scene. Reduced motion skips the opening.
+
+| 操作 / Action | 鼠标或 Mac 触控板 / Mouse or Mac trackpad |
 | --- | --- |
-| 旋转 / Rotate | 对准主体，拇指与食指捏合后拖动；张开手掌左右移动也可带动水平旋转。/ Aim at the subject, pinch and drag. Moving an open palm sideways can also rotate it horizontally. |
-| 缩放 / Zoom | 未抓取物体时，逐渐张开或收拢手掌。/ Gradually open or close your hand while not grabbing an object. |
-| 锁定缩放 / Lock zoom | 点击右下方锁形按钮，或用手指对准后捏合。/ Click the lock button near the bottom right, or aim at it and pinch. |
-| 打开礼盒 / Open a gift | 对准礼盒，快速完成两次捏合并松开，礼盒会打开并进入对应世界。/ Aim at a gift and pinch-release twice in quick succession to open it and enter its world. |
-| 返回圣诞树 / Return to the tree | 在礼盒世界中，对准左下方返回礼盒，再快速捏合并松开两次。/ In a gift world, aim at the return gift near the bottom left and pinch-release twice. |
+| 旋转 / Rotate | 按住拖动，或双指左右滑动 / Click and drag, or swipe horizontally with two fingers |
+| 缩放 / Zoom | 双指捏合或张开、上下滚动，或使用鼠标滚轮 / Pinch, spread or scroll vertically, or use the wheel |
+| 查看礼盒名称 / Identify a gift | 单击礼盒 / Click a gift once |
+| 进入 / Enter | 双击礼盒 / Double-click a gift |
+| 返回 / Return | 点击返回按钮、双击左下角礼盒或按 Esc / Click Back, double-click the lower-left gift or press Esc |
+| 复位 / Reset view | 右下角复位按钮或双击空白处 / Use the bottom-right reset button or double-click empty space |
 
-当前主场景交互以摄像头手势为主；尚未提供完整的鼠标或键盘替代操作。不开摄像头时仍可观看默认圣诞树画面。  
-The main scene currently relies on camera gestures; complete mouse and keyboard alternatives are not implemented. The default tree can still be viewed without enabling the camera.
+键盘也可操作。方向键旋转，`+` 和 `-` 缩放，`0` 复位，`1` 至 `5` 按上表顺序进入各个世界，`Esc` 跳过开场或返回。三指操作留给系统。
+
+Keyboard shortcuts include arrow keys to rotate, `+` and `-` to zoom, `0` to reset, `1`–`5` to open the worlds in table order, and `Esc` to skip or return. Three-finger gestures remain available to the operating system.
+
+**摄像头手势 / Camera gestures**
+
+右上角选择「手势」，允许摄像头访问。让整只手入镜，先分开拇指与食指。切回「鼠标」会关闭摄像头。
+
+Choose 手势 (Gestures) at the top right and grant camera access. Keep your whole hand in view with your thumb and index finger apart. Switching to 鼠标 (Mouse) stops the camera.
+
+| 操作 / Action | 手势 / Gesture |
+| --- | --- |
+| 旋转 / Rotate | 捏合拖动或张掌左右移动 / Pinch and drag, or move an open palm sideways |
+| 缩放 / Zoom | 未抓取时张开或合拢手掌 / Open or close your hand while not grabbing |
+| 锁定缩放 / Lock zoom | 点击锁形按钮，或对准后捏合 / Click the lock or aim at it and pinch |
+| 进入或返回 / Enter or return | 对准树上礼盒或左下角返回礼盒，快速捏合并松开两次 / Aim at a gift or the lower-left return gift and pinch and release twice in quick succession |
 
 ## 技术实现 / Technical Design
 
+- **Blender Cycles** 用于离线渲染微粒受光贴图。网页实时绘制粒子，并从树的实际坐标中取样制作开场。  
+  Blender Cycles baked the particle lighting texture. The browser renders the scene in real time and samples tree coordinates for the opening.
 - **Three.js + GLSL**：粒子几何、着色、深度遮挡和场景渲染。  
   Particle geometry, shading, depth occlusion and scene rendering.
 - **MediaPipe Hand Landmarker**：加载仓库内模型和运行时，在浏览器中识别手部关键点。  
@@ -86,6 +110,9 @@ The main scene currently relies on camera gestures; complete mouse and keyboard 
 index.html             主入口 / Main entry
 immersive.html         备用入口 / Alternate entry
 immersive.js           场景、摄像头与手势 / Scenes, camera and gestures
+overture.js            开场粒子与星光 / Opening particles and spark trail
+materials.js           受光贴图与字形蒙版 / Lighting texture and lettering mask
+winter.css             控件样式 / Controls
 christmas-worlds.js     五个礼盒世界 / Five gift worlds
 particle-art.js        粒子材质与造型 / Particle materials and geometry
 model/                 第三方运行时、模型和 WASM / Third-party runtime, model and WASM
@@ -96,9 +123,9 @@ LICENSE                原创项目代码许可证 / Original project code licen
 
 ## 摄像头与隐私 / Camera and Privacy
 
-摄像头仅在点击启用按钮后申请。当前应用源码使用本地模型推理，没有实现录像上传；离开页面时会停止摄像头轨道。这些描述基于应用源码，不代表完整第三方依赖审计。
+摄像头仅在选择「手势」后申请。当前应用源码使用本地模型推理，没有实现录像上传；离开页面时会停止摄像头轨道。这些描述基于应用源码，不代表完整第三方依赖审计。
 
-Camera access is requested only after clicking the enable button. The application source performs local inference and does not implement video uploads. Camera tracks are stopped when leaving the page. This describes the application code, not a full audit of third-party dependencies.
+Camera access is requested only after selecting gesture mode. The application source performs local inference and does not implement video uploads. Camera tracks are stopped when leaving the page. This describes the application code, not a full audit of third-party dependencies.
 
 ## 常见问题 / Troubleshooting
 
@@ -113,9 +140,8 @@ Camera access is requested only after clicking the enable button. The applicatio
 
 ## 开发状态 / Development Status
 
-这是持续迭代的交互艺术原型。上面的功能说明依据当前仓库源码整理；本次文档更新没有重新执行完整浏览器、移动端或真人手势测试。减少动态效果偏好已用于部分动画，完整的暂停控制和可访问性仍可继续完善。
-
-This is an evolving interactive art prototype. The descriptions above reflect the current repository source. This documentation update did not rerun complete browser, mobile or live hand-tracking tests. Reduced-motion preferences affect some animations; comprehensive pause controls and accessibility remain areas for improvement.
+部分环境下触控板会将捏合交给浏览器处理，此时可用双指上下滚动缩放。  
+If your browser handles pinch gestures itself, use two-finger vertical scrolling to zoom.
 
 欢迎提交问题或改进建议，并提供浏览器、设备、复现步骤及预期结果。  
 Issues and improvements are welcome. Please include your browser, device, reproduction steps and expected behavior.

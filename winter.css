@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f5da9c;--edge:1px solid #edddb732;--pad:clamp(16px,3vw,44px)}
+body{margin:0;overflow:hidden;background:#030813;color:#f9edd2;font:14px system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;touch-action:none;cursor:grab}
+header,footer{position:fixed;inset-inline:var(--pad);display:flex;align-items:center;justify-content:space-between;pointer-events:none;transition:opacity .6s}
+header{top:max(var(--pad),env(safe-area-inset-top))}
+footer{bottom:max(var(--pad),env(safe-area-inset-bottom))}
+.signature{display:flex;gap:7px;align-items:center;color:var(--gold);font:italic 33px 'Baskerville',Georgia,serif}
+button,.modes{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:7px;background:#091524aa;backdrop-filter:blur(15px);border:var(--edge);border-radius:50px;color:inherit;cursor:pointer;font:inherit;transition:background .2s,color .2s;min-height:44px;padding:0 18px}
+button:hover,button[data-hand-hover]{background:#24354a}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+button:disabled{cursor:wait}
+button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.modes{padding:4px;gap:2px}
+.modes button{border:0;background:none;min-height:36px;padding:0 15px;color:#d2d9e0;backdrop-filter:none}
+button[aria-pressed=true]{background:#f5dfae;color:#122332}
+footer button,#zoom-lock{width:44px;padding:0}
+#back,#skip,#zoom-lock{position:fixed}
+#back{left:var(--pad);top:calc(max(var(--pad),env(safe-area-inset-top)) + 60px)}
+#skip{bottom:max(var(--pad),env(safe-area-inset-bottom));right:var(--pad);font-size:13px;color:#e7dabf}
+#skip span{font-size:22px}
+#zoom-lock{right:var(--pad);bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 60px)}
+#zoom-lock .closed-shackle,#zoom-lock[aria-pressed=true] .open-shackle{display:none}
+#zoom-lock[aria-pressed=true] .closed-shackle{display:inline}
+#hint,#error{text-align:center;letter-spacing:.08em;font-size:13px;color:#d6dde5;text-shadow:0 1px 6px #000;line-height:1.8}
+#error{position:fixed;bottom:calc(var(--pad) + 55px);left:50%;transform:translateX(-50%);width:min(72vw,500px);color:var(--gold);pointer-events:none}
+.intro header,.intro footer,.intro #back,.intro #zoom-lock,.intro #error,body:not(.intro) #skip,[hidden],video{display:none}
+.intro canvas{cursor:default}
+@media(max-width:600px){#hint{font-size:11px;max-width:64vw;letter-spacing:0}.modes button{padding:0 11px}.signature{font-size:27px}}
+@media(max-height:520px){:root{--pad:10px}#hint{background:#030813bb;border-radius:20px;padding:2px 12px}}

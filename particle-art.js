@@ -1,7 +1,12 @@
 import * as T from './model/three.module.js';
 
+import {pearl} from './materials.js';
+const lightMap=new T.TextureLoader().load(pearl);
+lightMap.flipY=false;
 export const quality = innerWidth < 600 ? .58 : 1;
 export const uniforms = {
+  lightMap:{value:lightMap},
+  reveal:{value:1},
   time: { value: 0 },
   pixelRatio: { value: Math.min(devicePixelRatio, 1.75) },
 };
@@ -17,8 +22,15 @@ varying float grainVisibility;
 void main() {
   vec3 p = position;
   vec4 view = modelViewMatrix * vec4(p, 1.0);
-  float pulse = .9 + .1 * sin(time * .75 + seed * 127.);
-  tint = color * pulse;
+  float pulse = .96 + .04 * sin(time * .75 + seed * 127.);
+  float lamp = step(.034, pointSize);
+  pulse *= 1. + lamp * (1.2 + .85 * sin(seed*30. + time*1.65));
+  float depth = clamp((view.z+7.)*.15, -.26, .16);
+  tint = color * pulse * (1. + depth);
+  if (pointSize < .012 && color.g > color.r*1.3) {
+    float radial = min(1.,length(position.xz) / max(.25,1.-position.y*.45));
+    tint *= .43 + .69*radial + .38*smoothstep(-.3,.6,position.z);
+  }
   shine = seed;
   gl_Position = projectionMatrix * view;
   gl_PointSize = clamp(pointSize * pixelRatio * 760. / max(.12, -view.z) * (.7 + seed * .65), 1.25, 64. * pixelRatio);
@@ -26,15 +38,21 @@ void main() {
   grainVisibility = step(fract(seed * 37.19), density);
 }`;
 const fragmentShader = `
+uniform sampler2D lightMap;
+uniform float reveal;
 varying vec3 tint;
 varying float shine;
 varying float grainVisibility;
 void main() {
   float r = length(gl_PointCoord - .5) * 2.;
   if (r > 1. || grainVisibility < .5) discard;
-  float core = exp(-r*r*3.7);
-  float halo = exp(-r*r*2.) * .18;
-  gl_FragColor = vec4(tint * (1. + core * .35), min(1., (core + halo) * 1.12));
+  float bead = 1.-smoothstep(.59,.81,r);
+  vec2 uv=clamp((gl_PointCoord-.5)*1.28+.5,0.,1.);
+  float light=texture2D(lightMap,uv).r;
+  float sparkle=pow(max(0.,light-.65)*3.,3.);
+  vec3 lit=tint*(.22+1.65*light*light)+vec3(.50,.58,.62)*sparkle*min(1.,length(tint));
+  float halo=exp(-4.*r*r);
+  gl_FragColor=vec4(mix(tint,lit,bead),reveal*(.86*bead+.14*halo));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -124,7 +142,7 @@ function splitDust(w,left,right,size=.014) {
 export function makeFir(w,height=3.7,offset=new T.Vector3(),scale=1) {
   const foliage=[new Dust(),new Dust()], timber=[new Dust(),new Dust()], frost=[new Dust(),new Dust()];
   const lights=[new Dust(),new Dust()];
-  const green=[0x327553,0x539871,0x82b5a0,0x206044,0xb3d0c0];
+  const green=[0x126451,0x318767,0x66ac94,0x0f4f40,0x8dc2b0];
   for(let tier=0;tier<17;tier++) {
     const t=tier/16,y=height*.5-t*height*.92,length=(.12+Math.pow(t,.87)*1.62)*scale;
     const branches=7+Math.floor(t*4);
@@ -136,14 +154,14 @@ export function makeFir(w,height=3.7,offset=new T.Vector3(),scale=1) {
         offset.y+y*scale-.19*scale*(r/length)**2+up,
         offset.z+Math.cos(a)*r-Math.sin(a)*sideways,
       ];
-      timber[side].line(point(0),point(length),230,0x7e6549,.017*scale);
+      timber[side].line(point(0),point(length),230,0x50432e,.017*scale);
       const sprigs=Math.floor(8+length*11);
       for(let k=0;k<sprigs;k++) {
         const along=(k+.2)/sprigs*length;
         const branchWidth=(1-along/length)*.22*scale+.025;
         for(const direction of [-1,1]) {
           const start=point(along),end=point(along+branchWidth*.34,direction*branchWidth,.035*scale);
-          timber[side].line(start,end,30,0x6b7c4e,.006);
+          timber[side].line(start,end,30,0x315c43,.006);
           for(let needle=0;needle<9;needle++) {
             const u=needle/9;
             const base=start.map((value,axis)=>T.MathUtils.lerp(value,end[axis],u));
@@ -151,7 +169,7 @@ export function makeFir(w,height=3.7,offset=new T.Vector3(),scale=1) {
             const angle=a+direction*(.5+Math.random()*1.8);
             const tip=[base[0]+Math.sin(angle)*needleLength,base[1]+(.012+Math.random()*.025)*scale,base[2]+Math.cos(angle)*needleLength];
             foliage[side].line(base,tip,4,green[Math.floor(Math.random()*green.length)],.003);
-            if(tier>1&&needle%5===0&&Math.random()<.38)frost[side].line(tip,[tip[0]+.017,tip[1]+.003,tip[2]],5,0xc9dde9,.007);
+            if(tier>1&&needle%5===0&&Math.random()<.38)frost[side].line(tip,[tip[0]+.017,tip[1]+.003,tip[2]],5,0xa5c7d9,.006);
           }
         }
       }
@@ -161,13 +179,29 @@ export function makeFir(w,height=3.7,offset=new T.Vector3(),scale=1) {
     const t=i/340,a=t*Math.PI*12,r=(.14+t*1.68)*scale;
     const x=offset.x+Math.sin(a)*r,y=offset.y+(height*.48-t*height*.91)*scale,z=offset.z+Math.cos(a)*r;
     const side=x<offset.x?0:1;
-    lights[side].add(x,y,z,0xffe4a3,1.6);
+    lights[side].add(x,y,z,0xffba50,2.2);
     if(i%3===0)for(let k=0;k<18;k++)foliage[side].add(x+(Math.random()-.5)*.09,y+(Math.random()-.5)*.07,z+(Math.random()-.5)*.09,0xbfb66f,.5);
   }
   splitDust(w,foliage[0],foliage[1],.011);
   splitDust(w,timber[0],timber[1],.012);
   splitDust(w,frost[0],frost[1],.012);
-  splitDust(w,lights[0],lights[1],.046);
+  splitDust(w,lights[0],lights[1],.036);
+  if(w.id==='tree'){
+    const baubles=new Dust();
+    for(let k=0;k<36;k++){
+      const u=(k+.7)/37, a=k*2.39996+.32, r=(.16+1.55*u**.87);
+      const x=Math.sin(a)*r, y=1.68-3.23*u, z=Math.cos(a)*r;
+      const radius=.042+.027*Math.sin(2.3+k*1.1)**2;
+      for(let j=0;j<340*quality;j++){
+        const dy=Math.random()*2-1, phi=Math.random()*Math.PI*2;
+        const dx=Math.sqrt(1-dy*dy)*Math.cos(phi), dz=Math.sqrt(1-dy*dy)*Math.sin(phi);
+        const lambert=Math.max(0,-.4*dx+.72*dy+.55*dz);
+        const spec=Math.pow(Math.max(0,-.34*dx+.48*dy+.809*dz),32);
+        baubles.add(x+radius*dx,y+radius*dy,z+radius*dz,spec>.29?0xffebbf:k%3?0xbc1933:0xf3aa40,.25+lambert*.98+spec*2.8);
+      }
+    }
+    baubles.object(w.inner,.014);
+  }
   const trunk=surface(w.inner,new T.CylinderGeometry(.055*scale,.14*scale,height*scale,24),0x8a6242,2500*scale,.012);
   trunk.position.copy(offset);
 }
@@ -198,18 +232,25 @@ export function makeGift(parent,color) {
   boxSurface(lid,w+.025,.045,d+.025,color,2300);
   const ribbon=new Dust();
   for(const side of [-1,1]){
-    ribbon.line([-.22,-.16,side*.196],[-.22,.15,side*.196],80,0xffd79c);
-    for(let i=0;i<6;i++){
-      const x=(i-2.5)*.008;
-      ribbon.line([x,-.16,side*.196],[x,.15,side*.196],90,0xffdfaf);
+    ribbon.line([-.22,-.16,side*.202],[-.22,.15,side*.202],80,0xffd79c);
+    for(let i=0;i<8;i++){
+      const x=(i-3.5)*.008;
+      ribbon.line([x,-.16,side*.202],[x,.15,side*.202],90,0xffebbb);
     }
   }
-  ribbon.object(body,.011);
+  for(let i=-2;i<=2;i++){
+    const y=.075+i*.009;
+    for(const side of [-1,1]){
+      ribbon.line([-.22,y,side*.202],[.22,y,side*.202],135,0xffe0a1);
+      ribbon.line([side*.231,y,-.19],[side*.231,y,.19],105,0xffe0a1);
+    }
+  }
+  ribbon.object(body,.013);
   const bow=new T.Group();lid.add(bow);
   const bowDust=new Dust();
   for(const side of [-1,1])for(let i=0;i<1700*quality;i++){
     const a=Math.random()*Math.PI*2,t=(Math.random()-.5)*.018;
-    bowDust.add(side*(.045+.055*Math.cos(a)),.035+.038*Math.sin(a),t+.015*Math.sin(a*2),0xffedbd,.6+Math.random()*.6);
+    bowDust.add(side*(.062+.068*Math.cos(a)),.054+.047*Math.sin(a)+.017*Math.cos(a),t+.015*Math.sin(a*2),0xffedbd,.6+Math.random()*.6);
   }
   bowDust.object(bow,.012);
   const rimDust=new Dust();
@@ -278,7 +319,7 @@ export function orbitStreams(w,tree=false) {
     });
   }
 }
-export function ground(parent,radius=2.1,y=-1.8,color=0xb5cbdf,count=9000) {
+export function ground(parent,radius=2.1,y=-1.8,color=0x7896aa,count=9000) {
   const dust=new Dust();
   for(let i=0;i<count*quality;i++){
     const a=Math.random()*6.283,r=Math.sqrt(Math.random())*radius;

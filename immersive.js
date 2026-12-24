@@ -1,3 +1,4 @@
+import {createOpening} from './overture.js';
 import * as T from './model/three.module.js';
 import {Dust,particles,uniforms,quality,makeFir,makeGift,makeBell,surface,starShape,ground,orbitStreams} from './particle-art.js';
 import {populateWorld} from './christmas-worlds.js';
@@ -43,8 +44,8 @@ for(const side of [-1,1]){
   const proxy=subjectProxy(tree,new T.ConeGeometry(1.65,3.7,18,1,false,side<0?Math.PI:0,Math.PI),side<0?tree.left:tree.right);
 
 }
-const star=surface(tree.inner,new T.ShapeGeometry(starShape(.20)),0xffe7a0,1600,.015);star.position.y=2.02;
-const colors=[0xffd790,0xdf4663,0xa8ddf6,0x55b09b,0x728ede];
+const star=surface(tree.inner,new T.ShapeGeometry(starShape(.215)),0xffd269,1600,.015);star.position.y=2.02;
+const colors=[0xc98429,0xe03347,0xa8ddf6,0x55b09b,0x728ede];
 const anchors=[
   {a:-.6,y:.24,r:.90}, {a:.71,y:-.41,r:1.2},
   {a:2.25,y:-.08,r:1.08}, {a:3.39,y:-.77,r:1.38},
@@ -111,7 +112,7 @@ function build(id) {
 }
 const snowDust=new Dust();
 for(let i=0;i<900*quality;i++)snowDust.add((Math.random()-.5)*14,(Math.random()-.5)*10,(Math.random()-.5)*9,0xb3c6e1,.25+Math.random()*.5);
-const snow=snowDust.object(scene,.013);
+const snow=snowDust.object(scene,.016);
 const snowStart=snow.geometry.attributes.position.array.slice();
 const returnGift=makeGift(scene,0xe6c393);
 returnGift.root.scale.setScalar(.66);returnGift.open=1;returnGift.lid.position.y=.54;returnGift.lid.rotation.z=-.7;returnGift.rim.visible=true;
@@ -148,7 +149,12 @@ const compositeMaterial=new T.ShaderMaterial({
    bloom+=bright(uvScreen+vec2(float(x),float(y))*texel*1.7)*w;
    weight+=w;
   }
-  gl_FragColor=vec4(base+bloom/weight*.7,1.);
+  vec2 xy=uvScreen-.5;
+  xy.x*=texel.y/texel.x;
+  float mist=exp(-dot(xy,xy)*6.);
+  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5;
+  vec3 sky=vec3(.006,.017,.027)*mist + vec3(.001,.002,.004)*grain*.37;
+  gl_FragColor=vec4(base+bloom/weight*.48+sky,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }`,
@@ -207,6 +213,7 @@ function setGiftOpen(gift,value) {
 function renderPreview(gift,time) {
  if(!gift.preview)return;
  const w=build(gift.id);
+ const starVisible=opening.star.visible;opening.star.visible=false;
  const visibility=[...worlds.values()].map(item=>[item,item.root.visible]);
  for(const item of worlds.values())item.root.visible=item===w;
  const snowVisible=snow.visible;snow.visible=false;
@@ -217,7 +224,7 @@ function renderPreview(gift,time) {
  setCamera(previewCamera,states.get(gift.id));
  renderer.setRenderTarget(gift.preview.target);renderer.render(scene,previewCamera);renderer.setRenderTarget(null);
  for(const [item,visible]of visibility)item.root.visible=visible;
- snow.visible=snowVisible;returnGift.root.visible=returnVisible;cursors.forEach((c,i)=>c.visible=cursorVisibility[i]);feedback.forEach((c,i)=>c.visible=feedbackVisibility[i]);
+ opening.star.visible=starVisible;snow.visible=snowVisible;returnGift.root.visible=returnVisible;cursors.forEach((c,i)=>c.visible=cursorVisibility[i]);feedback.forEach((c,i)=>c.visible=feedbackVisibility[i]);
 }
 function projectPoint(point) {
  const p=point.clone().project(camera);
@@ -242,7 +249,7 @@ function startTransition(gift,returning=false) {
  gift.root.getWorldPosition(p);
  const screen=projectPoint(p);
  transition={gift,returning,start:performance.now(),screen};
- enteredGift=gift;
+ enteredGift=gift;refresh();
  if(!returning){
   const color=new T.Color(colors[Number(gift.id)]);
   const paper=[...returnGift.body.children.slice(0,-1),returnGift.lid.children[0]];
@@ -260,7 +267,8 @@ function startTransition(gift,returning=false) {
 function finishTransition() {
  current=transition.returning?'tree':transition.gift.id;
  for(const [id,w]of worlds)w.root.visible=id===current;
- returnGift.root.visible=current!=='tree';transition=null;cancelGrabs();
+ if(transition.returning)setGiftOpen(transition.gift,0);
+ returnGift.root.visible=current!=='tree';transition=null;cancelGrabs();refresh();
 }
 function toggleZoomLock() {
  if(transition||openingGift)return;
@@ -459,27 +467,147 @@ function trackHands(result,now) {
   h.last={x:h.x,y:h.y};
  }
 }
+const canvas=renderer.domElement, mouse=document.querySelector('#mouse');
+const back=document.querySelector('#back'), replay=document.querySelector('#replay'), hint=document.querySelector('#hint');
+let mode='mouse',generation=0,drag=null,tap=null,gestureScale=0;
+const opening=createOpening(scene,tree,uniforms,reducedMotion,refresh);
+function refresh(){
+ mouse.setAttribute('aria-pressed',String(mode==='mouse'));
+ start.setAttribute('aria-pressed',String(mode==='hand'));
+ start.querySelector('span').textContent=start.disabled?'连接中…':'手势';
+ zoomLockButton.hidden=mode!=='hand';
+ back.hidden=current==='tree'||!!transition;
+ replay.disabled=!!transition||!!openingGift;
+ replay.hidden=reducedMotion.matches||current!=='tree';
+ hint.textContent=mode==='mouse'
+  ? (current==='tree'?'拖动旋转　·　捏合或滚轮缩放　·　双击礼盒进入':'拖动旋转　·　捏合或滚轮缩放　·　Esc 返回')
+  : '捏合拖动旋转　·　张合缩放　·　连续捏合两次打开礼盒';
+}
+function restore(){
+ const s=states.get(current);
+ Object.assign(s,{pitch:current==='1'?.32:0,yaw:0,zoom:7.1,vx:0,vy:0});
+ hasInteracted=true;cancelGrabs();tap=drag=null;
+}
+function pointerMode(message=''){
+ generation++;mode='mouse';start.disabled=false;hands.clear();drag=tap=null;
+ stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
+ zoomLocked=false;zoomLockButton.setAttribute('aria-pressed','false');
+ zoomLockButton.removeAttribute('data-hand-hover');delete error.dataset.tracking;
+ error.textContent=message;refresh();
+}
+mouse.onclick=()=>pointerMode();
 start.onclick=async()=>{
- if(start.disabled)return;
- start.disabled=true;start.textContent='正在开启…';
+ if(mode==='hand'||start.disabled||opening.playing)return;
+ const id=++generation;
+ start.disabled=true;error.textContent='';refresh();
  try{
-  stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
-  video.srcObject=stream;await video.play();
-  const {FilesetResolver,HandLandmarker}=await import('./model/vision_bundle.mjs');
-  model??=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks('./model/wasm'),{
-   baseOptions:{modelAssetPath:'./model/hand_landmarker.task'},runningMode:'VIDEO',numHands:2,
-   minHandDetectionConfidence:.55,minTrackingConfidence:.6,
-  });
-  start.hidden=true;zoomLockButton.hidden=false;error.textContent='';lastHandVisible=performance.now();
-  stream.getVideoTracks()[0].addEventListener('ended',()=>{
-   cancelGrabs();hands.clear();start.hidden=false;zoomLockButton.hidden=true;error.textContent='摄像头已断开，请重新开启。';
-  });
+  const next=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
+  if(id!==generation){next.getTracks().forEach(t=>t.stop());return}
+  stream=next;video.srcObject=stream;
+  next.getVideoTracks()[0].addEventListener('ended',()=>{if(id===generation)pointerMode('摄像头已断开，已切回鼠标。')});
+  await video.play();
+  if(id!==generation)return;
+  if(!model){
+   const {FilesetResolver,HandLandmarker}=await import('./model/vision_bundle.mjs');
+   if(id!==generation)return;
+   const detector=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks('./model/wasm'),{
+    baseOptions:{modelAssetPath:'./model/hand_landmarker.task'},runningMode:'VIDEO',numHands:2,
+    minHandDetectionConfidence:.55,minTrackingConfidence:.6,
+   });
+   if(id!==generation){detector.close();return}
+   model=detector;
+  }
+  mode='hand';tap=drag=null;start.disabled=false;lastVideo=-1;lastHandVisible=performance.now();refresh();
  }catch(e){
-  stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
-  error.textContent=e.name==='NotAllowedError'?'请允许摄像头访问后重试。':'摄像头或手势模型无法启动，请重试。';
- }finally{start.disabled=false;start.textContent='开启摄像头';}
+  if(id===generation)pointerMode(e.name==='NotAllowedError'?'摄像头未获授权，可继续使用鼠标或重新选择手势。':'摄像头或模型无法启动，已切回鼠标。');
+ }
 };
-addEventListener('pagehide',()=>{stream?.getTracks().forEach(track=>track.stop());cancelGrabs();});
+addEventListener('pagehide',()=>pointerMode());
+const busy=()=>!!transition||!!openingGift||opening.playing;
+const enabled=()=>mode==='mouse'&&!busy();
+function zoom(factor){
+ const s=states.get(current);
+ s.zoom=T.MathUtils.clamp(s.zoom*factor,.72,12);
+ hasInteracted=true;tap=null;
+}
+function rotate(dx,dy){
+ const s=states.get(current);
+ s.yaw+=dx;s.pitch=T.MathUtils.clamp(s.pitch+dy,-1.5,1.5);
+ s.vx=s.vy=0;hasInteracted=true;tap=null;
+}
+function enter(gift){
+ if(busy())return;
+ if(gift===returnGift)startTransition(enteredGift,true);
+ else openingGift={gift,start:performance.now(),from:gift.open};
+ tap=null;refresh();
+}
+function goBack(){if(!busy()&&current!=='tree')enter(returnGift)}
+back.onclick=goBack;
+document.querySelector('#reset').onclick=()=>{if(!busy())restore()};
+document.querySelector('#skip').onclick=opening.finish;
+replay.onclick=()=>{
+ if(busy()||current!=='tree')return;
+ restore();states.get(current).displayZoom=7.1;
+ for(const gift of gifts)setGiftOpen(gift,0);
+ opening.play();
+};
+addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(opening.playing)opening.finish();else goBack()}
+ if(!enabled()||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')rotate(e.key==='ArrowLeft'?-.12:.12,0);
+ if(e.key==='ArrowUp'||e.key==='ArrowDown')rotate(0,e.key==='ArrowUp'?-.1:.1);
+ if(e.key==='+'||e.key==='=')zoom(.86);
+ if(e.key==='-')zoom(1.16);
+ if(e.key==='0')restore();
+ if(current==='tree'&&/^[1-5]$/.test(e.key))enter(gifts[Number(e.key)-1]);
+});
+function aim(e){return hit({x:e.clientX/innerWidth,y:e.clientY/innerHeight}).gift}
+canvas.onpointerdown=e=>{
+ if(!enabled()||e.button!==0||!e.isPrimary)return;
+ canvas.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+ hasInteracted=true;canvas.style.cursor='grabbing';
+};
+canvas.onpointermove=e=>{
+ if(!enabled())return;
+ if(!drag){canvas.style.cursor=aim(e)?'pointer':'grab';return}
+ if(e.pointerId!==drag.id)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+ drag.moved=true;drag.x=e.clientX;drag.y=e.clientY;
+ rotate(dx*5.4/Math.min(innerWidth,innerHeight),dy*4.2/Math.min(innerWidth,innerHeight));
+};
+canvas.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const moved=drag.moved;drag=null;canvas.style.cursor='grab';
+ if(!enabled()||moved)return;
+ const gift=aim(e),now=performance.now();
+ if(gift&&tap?.gift===gift&&now-tap.time<530){enter(gift);return}
+ tap=gift?{gift,time:now}:null;
+ if(gift){gift.tapUntil=now+650;hint.textContent=gift===returnGift?'双击礼盒返回圣诞树':(['星光','雪村','雪林','钟楼','极光山谷'][+gift.id]+'　·　双击进入');setTimeout(()=>{if(tap?.time===now)tap=null;refresh()},1400)}
+ else if(e.detail===2)restore();
+};
+canvas.onlostpointercapture=canvas.onpointercancel=()=>{drag=null;canvas.style.cursor='grab'};
+canvas.ondblclick=e=>{if(enabled()&&!aim(e))restore()};
+canvas.addEventListener('wheel',e=>{
+ if(!enabled())return;
+ e.preventDefault();
+ if(gestureScale)return;
+ const unit=e.deltaMode===1?16:e.deltaMode===2?innerHeight:1;
+ if(!e.ctrlKey&&Math.abs(e.deltaX)>Math.abs(e.deltaY))rotate(-e.deltaX*unit*.005,0);
+ else zoom(Math.exp(T.MathUtils.clamp(e.deltaY*unit*(e.ctrlKey?.011:.002),-.35,.35)));
+},{passive:false});
+for(const name of ['gesturestart','gesturechange','gestureend']){
+ canvas.addEventListener(name,e=>{
+  if(name==='gestureend'){gestureScale=0;return}
+  if(!enabled())return;
+  e.preventDefault();
+  if(name==='gesturechange'&&gestureScale&&e.scale>0)zoom(gestureScale/e.scale);
+  gestureScale=e.scale;
+ },{passive:false});
+}
+reducedMotion.addEventListener('change',refresh);
+refresh();opening.play();
 function resize(){
  renderer.setSize(innerWidth,innerHeight);
  mainTarget.setSize(Math.floor(innerWidth*renderer.getPixelRatio()),Math.floor(innerHeight*renderer.getPixelRatio()));
@@ -491,12 +619,12 @@ let frameAverage=16.7,adjusted=false;
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(.05,(now-(lastFrame||now))/1000);lastFrame=now;frame++;
  const time=reducedMotion.matches?0:now/1000;uniforms.time.value=time;
- if(model&&stream&&video.readyState>=2&&video.currentTime!==lastVideo&&now-lastDetection>50){
+ if(mode==='hand'&&model&&stream&&video.readyState>=2&&video.currentTime!==lastVideo&&now-lastDetection>50){
   lastVideo=video.currentTime;lastDetection=now;
   try{trackHands(model.detectForVideo(video,now),now);}
-  catch{cancelGrabs();hands.clear();stream.getTracks().forEach(track=>track.stop());stream=null;model.close();model=null;start.hidden=false;zoomLockButton.hidden=true;error.textContent='手势识别中断，请重新开启摄像头。';}
+  catch{model.close();model=null;pointerMode('手势识别中断，已切回鼠标。')}
  }
- if(stream&&model&&now-lastHandVisible>1800){
+ if(mode==='hand'&&stream&&model&&now-lastHandVisible>1800){
   error.dataset.tracking='true';
   error.textContent='未识别到手，请将整只手放进镜头，并先张开拇指和食指。';
  }
@@ -510,7 +638,7 @@ renderer.setAnimationLoop(now=>{
  }
  const s=states.get(current),w=worlds.get(current);
  s.displayZoom=T.MathUtils.lerp(s.displayZoom??s.zoom,s.zoom,1-Math.exp(-dt*10));
- if(!hasInteracted&&!reducedMotion.matches&&current==='tree')s.yaw=Math.sin(time*.12)*.13;
+ if(!opening.playing&&!hasInteracted&&!reducedMotion.matches&&current==='tree')s.yaw+=(Math.sin(time*.12)*.13-s.yaw)*(1-Math.exp(-dt*2));
  if(![...hands.values()].some(h=>h.target)&&!transition){
   s.yaw+=s.vx*dt*60;s.pitch=T.MathUtils.clamp(s.pitch+s.vy*dt*60,-1.5,1.5);
   s.vx*=Math.exp(-dt*10);s.vy*=Math.exp(-dt*10);
@@ -555,7 +683,8 @@ renderer.setAnimationLoop(now=>{
   sparkle.scale.lerp(new T.Vector3(radius,radius,radius),1-Math.exp(-dt*12));
   sparkle.rotation.z=time*.3;
  });
- if(current==='tree'){
+ opening.tick(now,camera,current==='tree');
+ if(current==='tree'&&!opening.playing&&!transition){
   for(let i=0;i<gifts.length;i++)if(gifts[i].open>.12&&frame%10===i*2)renderPreview(gifts[i],time);
  }
  if(transition)renderPreview(transition.gift,time);
@@ -573,7 +702,7 @@ renderer.setAnimationLoop(now=>{
   if(u>=1)finishTransition();
  }
  frameAverage=frameAverage*.97+dt*1000*.03;
- if(frame>120&&!adjusted&&frameAverage>27){
+ if(!opening.playing&&frame>120&&!adjusted&&frameAverage>27){
   const ratio=Math.min(devicePixelRatio,1.15);renderer.setPixelRatio(ratio);uniforms.pixelRatio.value=ratio;resize();adjusted=true;
  }
 });
