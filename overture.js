@@ -103,7 +103,7 @@ export function createOpening(scene,tree,uniforms,reduced,onReady){
   const seeds=Float32Array.from({length:480},()=>Math.random());
   function path(t,target){
     const u=T.MathUtils.clamp((t-3.15)/1.28,0,1),v=T.MathUtils.smoothstep(t,4.43,5.75);
-    return target.set((u-.5)*width.value*(1-v),(-.24+.055*Math.sin(5.4*u))*width.value*(1-v)+2.02*v,.1);
+    return target.set((u-.5)*width.value*(1-v),(-.24+.055*Math.sin(5.4*u))*width.value*(1-v)+2.115*v,.1);
   }
   const sample=new T.Vector3();
   function finish(){
@@ -122,10 +122,10 @@ export function createOpening(scene,tree,uniforms,reduced,onReady){
   }
   function tick(now,camera,isTree){
     if(!playing){
-      star.visible=isTree&&camera.position.z>3.5;
+      star.visible=isTree&&camera.position.z>3.0;
       if(star.visible){
-        star.position.set(0,2.02,0).applyQuaternion(tree.root.quaternion);
-        star.scale.setScalar(.98);star.material.opacity=.56+.12*Math.sin(uniforms.time.value*2.);
+        star.position.set(0,2.115,0).applyQuaternion(tree.root.quaternion);
+        star.scale.setScalar(.98);star.material.opacity=(.68+.08*Math.sin(uniforms.time.value*2.))*T.MathUtils.smoothstep(camera.position.z,3.,4.);
       }
       return;
     }

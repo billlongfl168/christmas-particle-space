@@ -14,8 +14,8 @@ Open the link in a modern browser. No Python installation, source download or Gi
 
 [![圣诞树粒子渲染 / Christmas tree particle render](docs/christmas-preview.jpg)](https://billlongfl168.github.io/christmas-particle-space/)
 
-*同一组场景生成器导出的 Blender 离线渲染，网页中的光照和粒子分布会略有不同。*  
-*Offline Blender render using particles from the scene generator. Lighting and particle placement vary in the live version.*
+*使用网页粒子着色器生成的离屏预览。在线版另有飘雪、星芒和操作控件。*  
+*Offscreen preview rendered with the web particle shaders. The live page adds falling snow, star glints and interactive controls.*
 
 ## 项目介绍 / Overview
 
@@ -101,8 +101,9 @@ Choose 手势 (Gestures) at the top right and grant camera access. Keep your who
   Internal worlds are rendered to textures displayed inside opened gifts.
 - **场景过渡 / Scene transitions**：从礼盒预览逐渐扩展到完整世界，并支持返回。  
   Gift previews expand into full scenes, with a return transition.
-- **性能控制 / Performance controls**：根据屏幕宽度调整部分粒子密度，限制像素比，并依据帧耗时降低渲染分辨率。  
-  Adjusts some particle densities by viewport width, caps pixel ratio and reduces rendering resolution when frame times are high.
+- **自适应清晰度 / Adaptive resolution**  
+  按设备像素比渲染，上限为 2.5 倍和 820 万像素。连续操作时若帧率持续偏低，暂时降低渲染分辨率。主场景运动停止约 450 毫秒后恢复高清。  
+  Rendering follows the device pixel ratio, capped at 2.5× and 8.2 megapixels. If performance drops during sustained interaction, resolution decreases temporarily and returns to full quality about 450 ms after motion stops in the main scene.
 
 ## 文件结构 / Project Structure
 
@@ -110,6 +111,8 @@ Choose 手势 (Gestures) at the top right and grant camera access. Keep your who
 index.html             主入口 / Main entry
 immersive.html         备用入口 / Alternate entry
 immersive.js           场景、摄像头与手势 / Scenes, camera and gestures
+cosmos.js              星空采样与明暗还原 / Sky sampling and decoding
+deep-sky.webp          深空背景 / 2880 × 1800 sky texture
 overture.js            开场粒子与星光 / Opening particles and spark trail
 materials.js           受光贴图与字形蒙版 / Lighting texture and lettering mask
 winter.css             控件样式 / Controls

@@ -1,11 +1,12 @@
-import {createOpening} from './overture.js';
+import {createCosmos,cosmosGLSL} from './cosmos.js';
+import {createOpening} from './overture.js?v=bill-stars';
 import * as T from './model/three.module.js';
-import {Dust,particles,uniforms,quality,makeFir,makeGift,makeBell,surface,starShape,ground,orbitStreams} from './particle-art.js';
-import {populateWorld} from './christmas-worlds.js';
+import {backing,Dust,particles,uniforms,quality,makeFir,makeGift,makeBell,surface,starShape,ground,orbitStreams} from './particle-art.js?v=bill-stars';
+import {populateWorld} from './christmas-worlds.js?v=bill-stars';
 
-const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
-renderer.setClearColor(0x030813);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+const renderer=new T.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});
+renderer.setClearColor(0x000000);
+const sky=createCosmos();
 renderer.outputColorSpace=T.SRGBColorSpace;
 renderer.toneMapping=T.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.2;
@@ -37,14 +38,35 @@ function subjectProxy(w,geometry,parent=w.root) {
   parent.add(mesh);w.proxies.push(mesh);return mesh;
 }
 const tree=createWorld('tree');
-makeFir(tree);
+const bellCenters=Array.from({length:5},(_,i)=>{
+  const a=i*1.37+.3,r=1.0+i*.09;
+  return new T.Vector3(Math.sin(a)*r,-.6-i*.12,Math.cos(a)*r);
+});
+tree.bellCenters=bellCenters;
+const branchTips=makeFir(tree);
 ground(tree.inner,2,-1.97);
 orbitStreams(tree,true);
 for(const side of [-1,1]){
   const proxy=subjectProxy(tree,new T.ConeGeometry(1.65,3.7,18,1,false,side<0?Math.PI:0,Math.PI),side<0?tree.left:tree.right);
 
 }
-const star=surface(tree.inner,new T.ShapeGeometry(starShape(.215)),0xffd269,1600,.015);star.position.y=2.02;
+// A folded gold star has alternating ridges and valleys on both faces.
+const facets=[];
+const outline=starShape(.228).getPoints().slice(0,10);
+for(const sign of [1,-1]){
+  for(let i=0;i<10;i++){
+    const a=outline[i],b=outline[(i+1)%10];
+    const ridge=[0,0,.117*sign];
+    const tip=[a.x,a.y,0],next=[b.x,b.y,0];
+    facets.push(...ridge,...(sign>0?tip:next),...(sign>0?next:tip));
+  }
+}
+const topper=new T.BufferGeometry();
+topper.setAttribute('position',new T.Float32BufferAttribute(facets,3));
+topper.computeVertexNormals();
+const star=surface(tree.inner,topper,0xffc153,4600,.013);
+star.position.y=2.115;
+backing(star,0xffb443,.42);
 const colors=[0xc98429,0xe03347,0xa8ddf6,0x55b09b,0x728ede];
 const anchors=[
   {a:-.6,y:.24,r:.90}, {a:.71,y:-.41,r:1.2},
@@ -59,7 +81,20 @@ for(let i=0;i<5;i++){
   gift.root.rotation.y=anchor.a;
   gift.restRotation=anchor.a;
   const support=new Dust();
-  support.line([0,anchor.y+.64,0],[gift.root.position.x,anchor.y+.58,gift.root.position.z],650,0x816d4b,.014);
+  const knot=gift.root.position.clone();
+  knot.y+=.32;
+  let nearest=Infinity,hook;
+  for(const pt of branchTips){
+    if(pt.y<knot.y+.015||pt.y>knot.y+.4)continue;
+    const distance=pt.distanceToSquared(knot);
+    if(distance<nearest){hook=pt;nearest=distance}
+  }
+  if(hook){
+    const bend=knot.clone().lerp(hook,.45);
+    bend.y-=.045;
+    const wire=new T.QuadraticBezierCurve3(knot,bend,hook).getPoints(10);
+    for(let j=0;j<10;j++)support.line(wire[j].toArray(),wire[j+1].toArray(),18,0xb79151,.004);
+  }
   support.object(parent,.011);
   gift.bodyTarget=new T.Mesh(new T.BoxGeometry(.46,.34,.40),invisible);
   gift.root.add(gift.bodyTarget);
@@ -73,9 +108,8 @@ for(let i=0;i<5;i++){
   }
 }
 const bells=[];
-for(let i=0;i<5;i++){
-  const a=i*1.37+.3,r=1.0+i*.09;
-  const bell=makeBell(Math.sin(a)<0?tree.left:tree.right,Math.sin(a)*r,-.6-i*.12,Math.cos(a)*r,.65);
+for(const {x,y,z} of bellCenters){
+  const bell=makeBell(x<0?tree.left:tree.right,x,y,z,.65);
   bells.push(bell);
 }
 function build(id) {
@@ -85,7 +119,7 @@ function build(id) {
   if(id==='0'){
     const shape=starShape(2.05);shape.holes.push(new T.Path(starShape(.58).getPoints().reverse()));
     const geometry=new T.ExtrudeGeometry(shape,{depth:.38,bevelEnabled:false});geometry.translate(0,0,-.19);
-    const plain=geometry.toNonIndexed();
+    const plain=geometry.index?geometry.toNonIndexed():geometry;
     for(const side of [-1,1]){
       const coordinates=plain.attributes.position.array,triangles=[];
       for(let i=0;i<coordinates.length;i+=9){
@@ -101,7 +135,7 @@ function build(id) {
       half.computeVertexNormals();
       subjectProxy(w,half,side<0?w.left:w.right);
     }
-    geometry.dispose();plain.dispose();
+    geometry.dispose();if(plain!==geometry)plain.dispose();
   }else{
     for(const side of [-1,1]){
       const proxy=subjectProxy(w,new T.BoxGeometry(2,3.4,3.5),side<0?w.left:w.right);
@@ -111,7 +145,7 @@ function build(id) {
   return w;
 }
 const snowDust=new Dust();
-for(let i=0;i<900*quality;i++)snowDust.add((Math.random()-.5)*14,(Math.random()-.5)*10,(Math.random()-.5)*9,0xb3c6e1,.25+Math.random()*.5);
+for(let i=0;i<158*quality;i++)snowDust.add((Math.random()-.5)*14,(Math.random()-.5)*10,(Math.random()-.5)*9,0xb3c6e1,.09+Math.random()*.18);
 const snow=snowDust.object(scene,.016);
 const snowStart=snow.geometry.attributes.position.array.slice();
 const returnGift=makeGift(scene,0xe6c393);
@@ -135,26 +169,25 @@ const mainTarget=new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloa
 const compositeScene=new T.Scene();
 const compositeCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
 const compositeMaterial=new T.ShaderMaterial({
- uniforms:{source:{value:mainTarget.texture},texel:{value:new T.Vector2(1/innerWidth,1/innerHeight)}},
+ uniforms:{skyMap:sky.uniform,source:{value:mainTarget.texture},texel:{value:new T.Vector2(1/innerWidth,1/innerHeight)}},
  vertexShader:'varying vec2 uvScreen; void main(){uvScreen=uv;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:`
  uniform sampler2D source; uniform vec2 texel; varying vec2 uvScreen;
- vec3 bright(vec2 at){vec3 c=texture2D(source,at).rgb;float l=max(c.r,max(c.g,c.b));return c*smoothstep(.28,.9,l);}
+ ${cosmosGLSL}
+ vec3 highlights(vec2 at) {
+   vec3 c=texture2D(source,at).rgb;
+   return c*smoothstep(.68,1.65,max(c.r,max(c.g,c.b)));
+ }
  void main(){
-  vec3 base=texture2D(source,uvScreen).rgb;
-  vec3 bloom=vec3(0.);
-  float weight=0.;
-  for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){
-   float w=exp(-float(x*x+y*y)*.48);
-   bloom+=bright(uvScreen+vec2(float(x),float(y))*texel*1.7)*w;
-   weight+=w;
-  }
-  vec2 xy=uvScreen-.5;
-  xy.x*=texel.y/texel.x;
-  float mist=exp(-dot(xy,xy)*6.);
-  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5;
-  vec3 sky=vec3(.006,.017,.027)*mist + vec3(.001,.002,.004)*grain*.37;
-  gl_FragColor=vec4(base+bloom/weight*.48+sky,1.);
+   vec3 base=texture2D(source,uvScreen).rgb;
+   vec2 s=texel*1.55;
+   vec3 nearGlow=highlights(uvScreen+s)+highlights(uvScreen-s)
+     +highlights(uvScreen+vec2(s.x,-s.y))+highlights(uvScreen+vec2(-s.x,s.y));
+   s*=2.48;
+   vec3 farGlow=highlights(uvScreen+vec2(s.x,0.))+highlights(uvScreen-vec2(s.x,0.))
+     +highlights(uvScreen+vec2(0.,s.y))+highlights(uvScreen-vec2(0.,s.y));
+   vec3 background=cosmos(uvScreen,texel);
+   gl_FragColor=vec4(base+nearGlow*.088+farGlow*.029+background,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }`,
@@ -184,12 +217,11 @@ function applyState(w) {
  w.root.rotation.set(s.pitch,s.yaw,0);
  w.detail=T.MathUtils.clamp((3.5-s.zoom)/2.8,0,1);
  w.left.position.x=0;w.right.position.x=0;
- const granular=w.detail>.12;
+ const granular=w.detail>.60;
  if(w.granular!==granular){
   w.granular=granular;
   w.root.traverse(object=>{
-   if(object.userData.particleOccluder)object.visible=!granular;
-   if(object.isPoints)object.material.depthWrite=!granular;
+   if(object.userData.particleOccluder)object.visible=object.userData.backing||!granular;
   });
  }
 }
@@ -201,7 +233,7 @@ function setGiftOpen(gift,value) {
  gift.rim.visible=gift.open>.80;
  if(gift.open>.12&&!gift.preview) {
   build(gift.id);
-  const target=new T.WebGLRenderTarget(384,384);
+  const target=new T.WebGLRenderTarget(512,512);
   target.texture.colorSpace=T.SRGBColorSpace;
   const material=new T.MeshBasicMaterial({map:target.texture,side:T.DoubleSide});
   const opening=new T.Mesh(new T.PlaneGeometry(.405,.345),material);
@@ -222,8 +254,14 @@ function renderPreview(gift,time) {
  const feedbackVisibility=feedback.map(c=>c.visible);feedback.forEach(c=>c.visible=false);
  applyState(w);w.animations.forEach(fn=>fn(time));
  setCamera(previewCamera,states.get(gift.id));
+ const oldRatio=uniforms.pixelRatio.value;
+ const oldHeight=uniforms.viewportHeight.value;
+ uniforms.pixelRatio.value=1;
+ uniforms.viewportHeight.value=gift.preview.target.height;
  renderer.setRenderTarget(gift.preview.target);renderer.render(scene,previewCamera);renderer.setRenderTarget(null);
  for(const [item,visible]of visibility)item.root.visible=visible;
+ uniforms.pixelRatio.value=oldRatio;
+ uniforms.viewportHeight.value=oldHeight;
  opening.star.visible=starVisible;snow.visible=snowVisible;returnGift.root.visible=returnVisible;cursors.forEach((c,i)=>c.visible=cursorVisibility[i]);feedback.forEach((c,i)=>c.visible=feedbackVisibility[i]);
 }
 function projectPoint(point) {
@@ -248,12 +286,16 @@ function startTransition(gift,returning=false) {
  }
  gift.root.getWorldPosition(p);
  const screen=projectPoint(p);
+ const previewScale=Math.min(1,2048/Math.max(mainTarget.width,mainTarget.height));
+ gift.preview.target.setSize(Math.round(mainTarget.width*previewScale),Math.round(mainTarget.height*previewScale));
  transition={gift,returning,start:performance.now(),screen};
  enteredGift=gift;refresh();
  if(!returning){
   const color=new T.Color(colors[Number(gift.id)]);
   const paper=[...returnGift.body.children.slice(0,-1),returnGift.lid.children[0]];
   for(const object of paper){
+   const backingMesh=object.children.find(o=>o.userData.backing);
+   if(backingMesh)backingMesh.material.uniforms.base.value.copy(color).multiplyScalar(.22);
    const attribute=object.geometry?.attributes.color;
    if(!attribute)continue;
    for(let i=0;i<attribute.count;i++){
@@ -265,6 +307,7 @@ function startTransition(gift,returning=false) {
  }
 }
 function finishTransition() {
+ transition.gift.preview.target.setSize(512,512);
  current=transition.returning?'tree':transition.gift.id;
  for(const [id,w]of worlds)w.root.visible=id===current;
  if(transition.returning)setGiftOpen(transition.gift,0);
@@ -470,7 +513,7 @@ function trackHands(result,now) {
 const canvas=renderer.domElement, mouse=document.querySelector('#mouse');
 const back=document.querySelector('#back'), replay=document.querySelector('#replay'), hint=document.querySelector('#hint');
 let mode='mouse',generation=0,drag=null,tap=null,gestureScale=0;
-const opening=createOpening(scene,tree,uniforms,reducedMotion,refresh);
+const opening=createOpening(scene,tree,uniforms,reducedMotion,()=>{lastHandVisible=performance.now();refresh()});
 function refresh(){
  mouse.setAttribute('aria-pressed',String(mode==='mouse'));
  start.setAttribute('aria-pressed',String(mode==='hand'));
@@ -531,6 +574,7 @@ function zoom(factor){
  hasInteracted=true;tap=null;
 }
 function rotate(dx,dy){
+ lastPointerMotion=performance.now();
  const s=states.get(current);
  s.yaw+=dx;s.pitch=T.MathUtils.clamp(s.pitch+dy,-1.5,1.5);
  s.vx=s.vy=0;hasInteracted=true;tap=null;
@@ -548,6 +592,8 @@ document.querySelector('#skip').onclick=opening.finish;
 replay.onclick=()=>{
  if(busy()||current!=='tree')return;
  restore();states.get(current).displayZoom=7.1;
+ hands.clear();zoomLockButton.removeAttribute('data-hand-hover');
+ if(error.dataset.tracking){error.textContent='';delete error.dataset.tracking}
  for(const gift of gifts)setGiftOpen(gift,0);
  opening.play();
 };
@@ -608,23 +654,32 @@ for(const name of ['gesturestart','gesturechange','gestureend']){
 }
 reducedMotion.addEventListener('change',refresh);
 refresh();opening.play();
-function resize(){
- renderer.setSize(innerWidth,innerHeight);
- mainTarget.setSize(Math.floor(innerWidth*renderer.getPixelRatio()),Math.floor(innerHeight*renderer.getPixelRatio()));
+let nativeRatio=1,interactive=false,slowFrames=0,lastMotion=-Infinity,lastPointerMotion=-Infinity,previousYaw=0,previousPitch=0;
+function setResolution(ratio){
+ renderer.setPixelRatio(ratio);
+ uniforms.pixelRatio.value=ratio;
+ uniforms.viewportHeight.value=innerHeight;
+ mainTarget.setSize(Math.max(1,Math.floor(innerWidth*ratio)),Math.max(1,Math.floor(innerHeight*ratio)));
  compositeMaterial.uniforms.texel.value.set(1/mainTarget.width,1/mainTarget.height);
+}
+function resize(){
+ nativeRatio=Math.min(devicePixelRatio,2.5,Math.sqrt(8200000/(innerWidth*innerHeight)));
+ interactive=false;slowFrames=0;
+ renderer.setSize(innerWidth,innerHeight);
+ setResolution(nativeRatio);
+
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
 }
 addEventListener('resize',resize);resize();
-let frameAverage=16.7,adjusted=false;
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(.05,(now-(lastFrame||now))/1000);lastFrame=now;frame++;
  const time=reducedMotion.matches?0:now/1000;uniforms.time.value=time;
- if(mode==='hand'&&model&&stream&&video.readyState>=2&&video.currentTime!==lastVideo&&now-lastDetection>50){
+ if(!opening.playing&&mode==='hand'&&model&&stream&&video.readyState>=2&&video.currentTime!==lastVideo&&now-lastDetection>50){
   lastVideo=video.currentTime;lastDetection=now;
   try{trackHands(model.detectForVideo(video,now),now);}
   catch{model.close();model=null;pointerMode('手势识别中断，已切回鼠标。')}
  }
- if(mode==='hand'&&stream&&model&&now-lastHandVisible>1800){
+ if(!opening.playing&&mode==='hand'&&stream&&model&&now-lastHandVisible>1800){
   error.dataset.tracking='true';
   error.textContent='未识别到手，请将整只手放进镜头，并先张开拇指和食指。';
  }
@@ -683,6 +738,19 @@ renderer.setAnimationLoop(now=>{
   sparkle.scale.lerp(new T.Vector3(radius,radius,radius),1-Math.exp(-dt*12));
   sparkle.rotation.z=time*.3;
  });
+ // Reduce cost only during sustained movement. The sky stays at its original resolution.
+ const moving=now-lastPointerMotion<110||Math.abs(s.vx)+Math.abs(s.vy)>.00025||
+  Math.abs(s.zoom-s.displayZoom)>.008||(hasInteracted&&Math.abs(s.yaw-previousYaw)+Math.abs(s.pitch-previousPitch)>.001);
+ previousYaw=s.yaw;previousPitch=s.pitch;
+ if(moving)lastMotion=now;
+ if(!transition&&!opening.playing&&!openingGift){
+   slowFrames=moving&&dt>.026?slowFrames+1:Math.max(0,slowFrames-2);
+   if(!interactive&&nativeRatio>1.45&&slowFrames>=12){
+     interactive=true;setResolution(Math.max(1.4,nativeRatio*.77));
+   }else if(interactive&&now-lastMotion>450){
+     interactive=false;slowFrames=0;setResolution(nativeRatio);
+   }
+ }
  opening.tick(now,camera,current==='tree');
  if(current==='tree'&&!opening.playing&&!transition){
   for(let i=0;i<gifts.length;i++)if(gifts[i].open>.12&&frame%10===i*2)renderPreview(gifts[i],time);
@@ -700,9 +768,5 @@ renderer.setAnimationLoop(now=>{
   portalQuad.scale.set(.06+.94*amount,.06+.94*amount,1);
   renderer.autoClear=false;renderer.clearDepth();renderer.render(portalScene,portalCamera);renderer.autoClear=true;
   if(u>=1)finishTransition();
- }
- frameAverage=frameAverage*.97+dt*1000*.03;
- if(!opening.playing&&frame>120&&!adjusted&&frameAverage>27){
-  const ratio=Math.min(devicePixelRatio,1.15);renderer.setPixelRatio(ratio);uniforms.pixelRatio.value=ratio;resize();adjusted=true;
  }
 });

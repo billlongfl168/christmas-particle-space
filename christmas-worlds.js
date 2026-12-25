@@ -1,5 +1,5 @@
 import * as T from './model/three.module.js';
-import {Dust,quality,surface,boxSurface,makeFir,makeBell,ground,starWorld,orbitStreams} from './particle-art.js';
+import {Dust,quality,surface,boxSurface,makeFir,makeBell,ground,starWorld,orbitStreams} from './particle-art.js?v=bill-stars';
 
 function terrain(w) {
   for(const side of [-1,1]){
