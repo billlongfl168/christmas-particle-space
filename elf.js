@@ -1,5 +1,5 @@
 import * as T from './model/three.module.js';
-import { Dust, surface, backing, quality } from './particle-art.js?v=bill-stars';
+import { Dust, surface, quality } from './particle-art.js?v=stardust';
 
 // Hand turned wooden toy. Group all parts of one lacquer colour before sampling
 // so the buttons, eyes and striped stockings need no individual draw calls.
@@ -45,8 +45,7 @@ function workshop(parent) {
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
       g.computeVertexNormals();
-      const layer=surface(parent,g,colour,count,.012);
-      backing(layer,colour,.49);
+      surface(parent,g,colour,count*1.94,.014);
     }
   }
   return {oval,turn,rod,finish};

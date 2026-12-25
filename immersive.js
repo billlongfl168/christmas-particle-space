@@ -1,15 +1,15 @@
-import {makeSleigh} from './sleigh.js?v=winter-ride';
-import {makeElf} from './elf.js?v=winter-ride';
+import {makeSleigh} from './sleigh.js?v=stardust';
+import {makeElf} from './elf.js?v=stardust';
 import {createCosmos,cosmosGLSL} from './cosmos.js';
-import {createOpening} from './overture.js?v=bill-stars';
+import {createOpening} from './overture.js?v=stardust';
 import * as T from './model/three.module.js';
-import {backing,Dust,particles,uniforms,quality,makeFir,makeGift,makeBell,surface,starShape,ground,orbitStreams} from './particle-art.js?v=bill-stars';
+import {Dust,particles,uniforms,quality,makeFir,makeGift,makeBell,surface,starShape,ground,orbitStreams} from './particle-art.js?v=stardust';
 // The five Blender meshes should never delay the opening or tree controls.
 let populateWorld,worldRequest,worldError=false;
 function preloadGifts(){
  if(!worldRequest){
    worldError=false;
-   worldRequest=import('./christmas-worlds.js?v=winter-ride').then(mod=>{
+   worldRequest=import('./christmas-worlds.js?v=stardust').then(mod=>{
      populateWorld=mod.populateWorld;
    }).catch(()=>{
      worldError=true;worldRequest=null;
@@ -81,7 +81,6 @@ topper.setAttribute('position',new T.Float32BufferAttribute(facets,3));
 topper.computeVertexNormals();
 const star=surface(tree.inner,topper,0xffc153,4600,.013);
 star.position.y=2.115;
-backing(star,0xffb443,.42);
 const colors=[0xc98429,0xe03347,0xa8ddf6,0x55b09b,0x728ede];
 const anchors=[
   {a:-.6,y:.24,r:.90}, {a:.71,y:-.41,r:1.2},
@@ -235,7 +234,7 @@ const compositeMaterial=new T.ShaderMaterial({
    vec3 farGlow=highlights(uvScreen+vec2(s.x,0.))+highlights(uvScreen-vec2(s.x,0.))
      +highlights(uvScreen+vec2(0.,s.y))+highlights(uvScreen-vec2(0.,s.y));
    vec3 background=cosmos(uvScreen,texel);
-   gl_FragColor=vec4(base+nearGlow*.088+farGlow*.029+background,opacity);
+   gl_FragColor=vec4(base+nearGlow*.052+farGlow*.019+background,opacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }`,
@@ -271,13 +270,6 @@ function applyState(w) {
  w.root.rotation.set(s.pitch,s.yaw,0);
  w.detail=T.MathUtils.clamp((3.5-s.zoom)/2.8,0,1);
  w.left.position.x=0;w.right.position.x=0;
- const granular=w.detail>.60;
- if(w.granular!==granular){
-  w.granular=granular;
-  w.root.traverse(object=>{
-   if(object.userData.particleOccluder)object.visible=object.userData.backing||!granular;
-  });
- }
 }
 function setGiftOpen(gift,value) {
  if(value>0&&!populateWorld)return;
@@ -348,8 +340,8 @@ function startTransition(gift,returning=false) {
   const color=new T.Color(colors[Number(gift.id)]);
   const paper=[...returnGift.body.children.slice(0,-1),returnGift.lid.children[0]];
   for(const object of paper){
-   const backingMesh=object.children.find(o=>o.userData.backing);
-   if(backingMesh)backingMesh.material.uniforms.base.value.copy(color).multiplyScalar(.22);
+
+
    const attribute=object.geometry?.attributes.color;
    if(!attribute)continue;
    for(let i=0;i<attribute.count;i++){

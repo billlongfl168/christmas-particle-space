@@ -107,9 +107,9 @@ Choose 手势 (Gestures) at the top right and grant camera access. Keep your who
 
 ## 重新生成礼盒模型 / Rebuilding the gift models
 
-五个世界的静态模型由 Blender 生成。脚本计算各个面的受光和环境遮蔽，导出网格与颜色。打开礼盒时，网页在模型表面生成粒子，并实时驱动列车、钟摆、落雪和极光。
+五个礼盒中的物体都由独立的三维粒子绘制。Blender 提供采样位置、朝向和受光数据。网页在打开礼盒时生成粒子，粒子之间保留空隙，各自写入深度。松针、山脊和湖面直接用程序生成。
 
-Blender builds the five static miniatures and bakes directional light and ambient occlusion into the mesh colors. On opening a gift, the browser samples particles on the model and animates the moving parts in real time.
+Each gift draws its objects entirely with 3D particles. Blender provides sampling coordinates, orientation and lighting data. The browser generates the particles on opening a gift. Only individual grains write depth, leaving gaps between them. Fir needles, mountain ridges and the lake surface are procedural.
 
 仅修改模型时需要 Blender。在项目根目录执行以下命令，可重新生成 `keepsakes.js`。已在 Blender 5.3.1 下测试。
 
@@ -118,6 +118,10 @@ Blender is only needed to edit the models. Run this from the project root to reg
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tools/gifts.py
 ```
+
+用 `node tools/check-particles.mjs` 可检查五个礼盒、雪橇和小精灵的绘制对象是否全部为粒子，并检查坐标是否有效。
+
+Run `node tools/check-particles.mjs` to verify that the five gifts, sleigh and elf contain only point clouds with finite coordinates.
 
 ## 文件结构 / Project Structure
 
@@ -132,7 +136,9 @@ materials.js           受光贴图与字形蒙版 / Lighting texture and letter
 winter.css             控件样式 / Controls
 sleigh.js              圣诞老人、双鹿和雪橇 / Santa, reindeer and sleigh
 elf.js                 提灯小精灵 / Lantern elf
-keepsakes.js           Blender 导出的礼盒网格 / Exported gift meshes
+keepsakes.js           采样与受光数据 / Sampling and lighting data
+frost-fir.js           积雪松针 / Frosted fir needles
+range.js               山脊与冰湖 / Mountain ridges and frozen lake
 tools/                 Blender 建模与烘焙脚本 / Blender generation and baking scripts
 christmas-worlds.js     五个礼盒世界 / Five gift worlds
 particle-art.js        粒子材质与造型 / Particle materials and geometry

@@ -78,20 +78,7 @@ def grove():
         a=1.25+i*.38
         x,z=1.34*sin(a),1.34*cos(a)
         pine(x,-1.31,z,random.uniform(.72,1.5))
-    # Scalloped, layered porcelain boughs
-    cone((-.18,-.99,0),.11,.092,.72,0x603a35)
-    for j in range(6):
-        r=.99-j*.133;h=-1.04+j*.351
-        for offset,c in [(0,0x075853),(.093,snow)]:
-            for i in range(32):
-                def v(k):
-                    a=tau*k/32+j
-                    rr=r*(1 if k%2 else .86)*(1-offset*1.73)
-                    return (-.18+rr*sin(a),h+.1*(k%2)+offset,rr*cos(a))
-                tri(v(i),v(i+1),(-.18,h+.88+offset,0),c)
-                if not offset and i%4==0:
-                    p=list(v(i));p[1]-=.04;ball(p,.043,red if (i//4+j)%2 else light)
-    ball((-.18,1.691,0),.085,light)
+    # The central fir uses procedural needles in frost-fir.js.
     # Snowman, carrot, stovepipe hat and knitted scarf
     x,z=.81,1.03
     ball((x,-1.07,z),(.24,.26,.24),snow);ball((x,-.73,z),.185,0xd3e6ee)
@@ -136,18 +123,7 @@ def tower():
         cone((s*.576,.832,0),.091,.088,.061,ivory,16)
 def fjord():
     base(-1.13,2.07)
-    cone((0,-1.122,0),1.93,1.93,.032,0x23516b,56)
-    for j in range(9):
-        x=(j-4)*.43
-        z=-1.12+.16*abs(j-4)
-        r=.46+random.random()*.2;h=random.uniform(.58,1.32)+.34*(1-abs(x)/2)
-        peak=Vector((x+.12,-1.1+h,z))
-        for k in range(9):
-            def foot(i):return Vector((x+r*sin(i*tau/9),-1.11,z+r*cos(i*tau/9)))
-            a,b=foot(k),foot(k+1)
-            tri(a,b,peak,0x5182a1 if k%2 else 0x30486b)
-            def cap(q,i):return q.lerp(peak,.48+.17*(i%2))+Vector((0,.023,0))
-            tri(cap(a,k),cap(b,k+1),peak+Vector((0,.023,0)),snow)
+    # The lake and mountain ridges are point fields generated in range.js.
     for s in [-1,1]:
         for j in range(16):
             a=.45+j*.093
@@ -155,9 +131,6 @@ def fjord():
             x,z=r*s*sin(a),r*cos(a)
             ball((x,-1.095,z),(.29,.12,.31),snow)
             pine(x,-1.038,z,.4+random.random()*.47)
-    for j in range(60):
-        z=random.uniform(-.48,1.78);x=random.uniform(-.62,.62)
-        box((x,-1.096,z),(random.uniform(.045,.26),.008,.013),random.choice([0x6db3be,0x3097a1,0x8aafd0]))
 
 # Triangulate in Blender and bake directional visibility + ambient occlusion
 # into the palette. Store int16 positions, indexed faces and sRGB + exposure.
@@ -198,4 +171,4 @@ for make in (crystal,village,grove,tower,fjord):
     make()
     palette=sorted(set(C))
     parts.append(bake(make.__name__))
-(out/'keepsakes.js').write_text('// Blender mesh data. Regenerate with tools/gifts.py.\nexport const keepsakes=[\n'+',\n'.join(repr(b) for b in parts)+'\n];\n')
+(out/'keepsakes.js').write_text('// Particle sampling coordinates and illumination. Regenerate with tools/gifts.py.\nexport const keepsakes=[\n'+',\n'.join(repr(b) for b in parts)+'\n];\n')

@@ -1,32 +1,21 @@
 import * as T from './model/three.module.js';
-import { Dust, quality, backing } from './particle-art.js?v=bill-stars';
+import { Dust, quality } from './particle-art.js?v=stardust';
 
 const red=0xc9142a, lacquer=0x990f21, gold=0xffbd51, ivory=0xffefd6, skin=0xffab79;
 const chestnut=0xb6612c, honey=0xdf8a3f, hoof=0x70412e, ink=0x140e16;
 const V=(...v)=>new T.Vector3(...v);
 
-// One particle cloud per articulated part. Batch the geometry underneath by
-// material so the thin reins, fingers and antlers do not add draw calls.
+// One particle cloud per articulated part. Each sampling geometry is temporary.
 function workshop(group){
-  const beads=new Dust(), substrates=new Map();
+  const beads=new Dust(),grainNormals=[];
   function piece(geometry,color,count){
     const position=geometry.attributes.position, normals=geometry.attributes.normal;
     const index=geometry.index?.array;
-    const buffer=substrates.get(color)||{p:[],n:[],ids:[]};
-    substrates.set(color,buffer);
-    const base=buffer.p.length/3;
     const a=V(), b=V(), c=V(), normal=V(), direction=V(-.36,.74,.57).normalize();
     const area=[], n=index?.length??position.count;
     let total=0;
-    for(let i=0;i<position.count;i++){
-      a.fromBufferAttribute(position,i);
-      buffer.p.push(a.x,a.y,a.z);
-      normal.fromBufferAttribute(normals,i);
-      buffer.n.push(normal.x,normal.y,normal.z);
-    }
     for(let i=0;i<n;i+=3){
       const j=index?index[i]:i, k=index?index[i+1]:i+1, l=index?index[i+2]:i+2;
-      buffer.ids.push(base+j,base+k,base+l);
       a.fromBufferAttribute(position,j);b.fromBufferAttribute(position,k);c.fromBufferAttribute(position,l);
       total+=b.sub(a).cross(c.sub(a)).length();
       area.push(total);
@@ -34,7 +23,7 @@ function workshop(group){
     const pigment=new T.Color(color);
     // Stratifying samples by triangle area also gives tiny features coverage.
     let tri=0;
-    const samples=Math.ceil(count*quality);
+    const samples=Math.ceil(count*quality*(color===skin||color===chestnut||color===honey?2.85:1.86));
     for(let i=0;i<samples;i++){
       const target=(i+Math.random())*total/samples;
       while(tri<area.length-1 && area[tri]<target)tri++;
@@ -48,6 +37,7 @@ function workshop(group){
       const diffuse=Math.max(0,normal.dot(direction));
       const specular=color===gold?1.35*diffuse**21:color===lacquer?.40*diffuse**38:0;
       const shade=(.27+.79*diffuse+specular)*(.81+.4*Math.random());
+      grainNormals.push(normal.x,normal.y,normal.z);
       beads.positions.push(a.x,a.y,a.z);
       beads.colors.push(pigment.r*shade,pigment.g*shade,pigment.b*shade);
     }
@@ -77,19 +67,8 @@ function workshop(group){
     piece(g,color,count);
   }
   function finish(){
-    const cloud=beads.object(group,.011);
-    for(const [color,{p,n,ids}] of substrates){
-      const geo=new T.BufferGeometry();
-      geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
-      geo.setAttribute('normal',new T.Float32BufferAttribute(n,3));
-      geo.setIndex(ids);
-      const mesh=new T.Mesh(geo,new T.MeshBasicMaterial());
-      mesh.userData.particleOccluder=true;
-      mesh.renderOrder=-2;
-      group.add(mesh);
-      // Reuse the same reveal and depth shader as the tree's gift wrapping.
-      backing({children:[mesh]},color,color===ivory?.56:.47);
-    }
+    const cloud=beads.object(group,.014);
+    cloud.geometry.setAttribute('grainNormal',new T.Float32BufferAttribute(grainNormals,3));
     return cloud;
   }
   return {piece,egg,path,finish};

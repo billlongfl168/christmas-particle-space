@@ -14,6 +14,7 @@ export const uniforms = {
 const vertexShader = `
 attribute vec3 color;
 attribute float seed;
+attribute vec3 grainNormal;
 uniform float time;
 uniform float pointSize;
 uniform float pixelRatio;
@@ -29,15 +30,22 @@ void main() {
   polish=mix(.16,.94,gold);
   float depth=clamp((view.z+7.)*.105,-.28,.17);
   float pulse=1.+lamp*(.74+.30*sin(seed*29.+time*1.4));
-  tint=color*pulse*(1.+depth);
+  // Only particles write depth. Keep rear grains faint where surfaces overlap.
+  vec3 outward=mat3(modelViewMatrix)*grainNormal;
+  outward/=max(.0001,length(outward));
+  float facing=dot(outward,-normalize(view.xyz));
+  float visibility=mix(.05,1.,smoothstep(-.45,-.01,facing));
+  float glint=pow(max(0.,dot(outward,vec3(-.294,.422,.857))),14.);
+  float radiance=.66+.43*seed+.35*pow(seed,7.);
+  tint=color*pulse*(1.+depth)*radiance*visibility*(1.+glint*polish*.84);
   gl_Position=projectionMatrix*view;
   float focal=.5*projectionMatrix[1][1]*viewportHeight;
-  float size=pointSize*focal*(.88+.35*seed)/max(.12,-view.z);
-  diameter=clamp(size*pixelRatio,1.7,96.);
+  float size=pointSize*focal*(.67+.49*seed)/max(.12,-view.z);
+  diameter=clamp(size*pixelRatio,1.48,84.);
   gl_PointSize=diameter;
-  float density=mix(1.,.21,smoothstep(7.,38.,size));
+  float density=mix(1.,.38,smoothstep(9.,44.,size));
   coverage=1.-smoothstep(density-.075,density+.075,fract(seed*37.19));
-  coverage*=mix(.54,1.,smoothstep(.2,1.65,size*pixelRatio));
+  coverage*=mix(.42,1.,smoothstep(.18,1.72,size*pixelRatio))*mix(.11,1.,visibility);
   if(coverage<.015)gl_Position=vec4(2.,2.,2.,1.);
 }`;
 const fragmentShader = `
@@ -51,17 +59,23 @@ void main() {
   vec2 q=gl_PointCoord*2.-1.;
   float r2=dot(q,q);
   if(r2>1. || coverage<.015) discard;
-  float detail=smoothstep(2.2,8.,diameter);
-  float feather=clamp(1.6/diameter,.075,.72);
+  float detail=smoothstep(2.45,7.,diameter);
+  float feather=clamp(1.24/diameter,.064,.7);
   float rim=1.-smoothstep(1.-feather,1.,sqrt(r2));
-  float alpha=mix(exp(-1.72*r2),rim,detail)*coverage*reveal;
-  if(alpha<.075)discard;
+  float alpha=mix(exp(-2.05*r2),rim,detail)*coverage*reveal;
+  if(alpha<.105)discard;
   vec3 lit=tint;
   if(detail>.0){
     float light=texture2D(lightMap,gl_PointCoord).r;
     float spec=pow(max(0.,(light-.68)*3.1),3.);
     vec3 reflected=vec3(1.,.94,.81)*(.32+.68*polish)*spec*min(1.,length(tint)*1.8);
-    lit=mix(tint,tint*(.20+1.92*light*light)+reflected,detail);
+    vec3 normal=vec3(q.x,-q.y,sqrt(max(0.,1.-r2)));
+    float side=max(.0,dot(normal,vec3(-.54,.60,.59)));
+    float sheen=pow(max(0.,dot(normal,vec3(-.31,.33,.89))),38.);
+    float edge=.17*pow(1.-normal.z,2.);
+    vec3 bead=tint*(.18+1.22*side+.56*light*light+edge);
+    bead+=reflected*.57+vec3(1.,.95,.86)*sheen*min(1.,length(tint)*2.8);
+    lit=mix(tint,bead,detail);
   }
   gl_FragColor=vec4(lit,alpha);
   #include <tonemapping_fragment>
@@ -77,6 +91,7 @@ export function particles(positions, colors, size = .018) {
     uniforms: { ...uniforms, pointSize: { value: size } },
     vertexShader, fragmentShader, transparent: true, depthWrite: true,
   });
+  material.defaultAttributeValues.grainNormal=[0,0,0];
   return new T.Points(geometry, material);
 }
 export class Dust {
@@ -114,9 +129,10 @@ export function surface(parent,geometry,color,count=2000,size=.016) {
     total+=normal.length()*.5;
     areas.push(total);triangles.push({a:a.clone(),b:b.clone(),c:c.clone(),normal:normal.normalize()});
   }
-  const dust=new Dust();
-  for(let i=0;i<count*quality;i++) {
-    const choice=Math.random()*total;
+  const dust=new Dust(),normals=[];
+  const samples=Math.ceil(count*quality);
+  for(let i=0;i<samples;i++) {
+    const choice=(i+Math.random())*total/samples;
     let low=0,high=areas.length-1;
     while(low<high){const middle=(low+high)>>1;if(areas[middle]<choice)low=middle+1;else high=middle;}
     const triangle=triangles[low];
@@ -124,43 +140,12 @@ export function surface(parent,geometry,color,count=2000,size=.016) {
     const p=triangle.a.clone().multiplyScalar(1-u-v).addScaledVector(triangle.b,u).addScaledVector(triangle.c,v);
     const shade=.50+.35*Math.max(0,triangle.normal.dot(new T.Vector3(.4,.8,.5).normalize()))+Math.random()*.25;
     dust.add(p.x,p.y,p.z,color,shade);
+    normals.push(triangle.normal.x,triangle.normal.y,triangle.normal.z);
   }
   const object=dust.object(parent,size);
-  const depthMaterial=new T.MeshBasicMaterial({
-    colorWrite:false,depthWrite:true,side:T.DoubleSide,
-    polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,
-  });
-  const depthSurface=new T.Mesh(geometry,depthMaterial);
-  depthSurface.renderOrder=-2;
-  depthSurface.userData.particleOccluder=true;
-  object.add(depthSurface);
+  object.geometry.setAttribute("grainNormal",new T.Float32BufferAttribute(normals,3));
+  geometry.dispose();
   return object;
-}
-// Let the opaque depth proxy carry a little reflected light in gaps between grains.
-export function backing(points,color,reflectance){
-  const mesh=points.children.find(c=>c.userData.particleOccluder);
-  mesh.userData.backing=true;
-  mesh.material.dispose();
-  mesh.material=new T.ShaderMaterial({
-    uniforms:{base:{value:new T.Color(color).multiplyScalar(reflectance)},reveal:uniforms.reveal},
-    side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1.5,polygonOffsetUnits:2,
-    vertexShader:`
-      varying float light;
-      void main(){
-        vec3 n=normalize(normalMatrix*normal);
-        light=.56+.57*max(0.,dot(n,normalize(vec3(-.54,.62,.73))));
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      uniform vec3 base;
-      uniform float reveal;
-      varying float light;
-      void main(){
-        gl_FragColor=vec4(base*light*reveal,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
-  });
 }
 export function boxSurface(parent,w,h,d,color,count=2500) {
   return surface(parent,new T.BoxGeometry(w,h,d),color,count);
@@ -310,7 +295,6 @@ export function makeBell(parent,x,y,z,scale=1) {
   }
   const shell=surface(root,new T.LatheGeometry(outline,48),0xe59e44,7900,.013);
   // Curved brass alternates narrow reflected highlights with a dark return.
-  backing(shell,0xce8432,.18);
   const {position,color}=shell.geometry.attributes;
   for(let i=0;i<position.count;i++){
     const h=(.19-position.getY(i))/.37;
@@ -334,7 +318,6 @@ export function makeGift(parent,color) {
   // A darker side plane and a warm crease under the lid separate the paper faces.
   function paper(parent,width,height,depth,count,shade){
     const plane=boxSurface(parent,width,height,depth,color,count);
-    backing(plane,color,.29*shade);
     const attrs=plane.geometry.attributes;
     const rgb=attrs.color,pos=attrs.position;
     for(let i=0;i<pos.count;i++){
