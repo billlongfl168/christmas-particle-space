@@ -1,8 +1,10 @@
+import {makeSleigh} from './sleigh.js?v=winter-ride';
+import {makeElf} from './elf.js?v=winter-ride';
 import {createCosmos,cosmosGLSL} from './cosmos.js';
 import {createOpening} from './overture.js?v=bill-stars';
 import * as T from './model/three.module.js';
 import {backing,Dust,particles,uniforms,quality,makeFir,makeGift,makeBell,surface,starShape,ground,orbitStreams} from './particle-art.js?v=bill-stars';
-import {populateWorld} from './christmas-worlds.js?v=bill-stars';
+import {populateWorld} from './christmas-worlds.js?v=winter-ride';
 
 const renderer=new T.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});
 renderer.setClearColor(0x000000);
@@ -24,12 +26,13 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let current='tree',model,stream,transition=null,lastVideo=-1,lastDetection=0,lastFrame=0,frame=0;
 let enteredGift=null,hasInteracted=false,lastHandVisible=0;
 let openingGift=null;
+function tilt(id){return ({1:.29,2:.095,3:.06,4:.18})[id]||0}
 function createWorld(id) {
   const root=new T.Group(),left=new T.Group(),right=new T.Group(),inner=new T.Group();
   root.add(left,right,inner);scene.add(root);
   const w={id,root,left,right,inner,animations:[],detail:0,proxies:[]};
   worlds.set(id,w);
-  states.set(id,{pitch:id==='1'?.32:0,yaw:0,zoom:7.1,displayZoom:7.1,vx:0,vy:0});
+  states.set(id,{pitch:tilt(id),yaw:0,zoom:7.1,displayZoom:7.1,vx:0,vy:0});
   root.visible=id===current;
   return w;
 }
@@ -71,7 +74,7 @@ const colors=[0xc98429,0xe03347,0xa8ddf6,0x55b09b,0x728ede];
 const anchors=[
   {a:-.6,y:.24,r:.90}, {a:.71,y:-.41,r:1.2},
   {a:2.25,y:-.08,r:1.08}, {a:3.39,y:-.77,r:1.38},
-  {a:4.65,y:-1.12,r:1.59},
+  {a:4.65,y:-.63,r:1.47},
 ];
 for(let i=0;i<5;i++){
   const anchor=anchors[i],parent=Math.sin(anchor.a)<0?tree.left:tree.right;
@@ -112,6 +115,39 @@ for(const {x,y,z} of bellCenters){
   const bell=makeBell(x<0?tree.left:tree.right,x,y,z,.65);
   bells.push(bell);
 }
+// A stationary tableau on snow, with its own joints. It follows the tree's rotation.
+const sleigh=makeSleigh(),elf=makeElf();
+const procession=new T.Group();
+tree.inner.add(procession);
+procession.add(sleigh.root,elf.root);
+sleigh.root.rotation.y=-.17;elf.root.rotation.y=-.47;
+const powder=new Dust(), lamplight=new Dust();
+const iceTint=new T.Color(0x93b6de),flameTint=new T.Color(0xffbc5c),snowTint=new T.Color();
+for(let i=0;i<24500*quality;i++){
+ const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random());
+ const x=Math.cos(a)*r*3.58,z=Math.sin(a)*r*1.4;
+ const edge=1-T.MathUtils.smoothstep(r,.59,1);
+ const y=-.015+.009*Math.sin(6*x+z)+.011*Math.sin(9*z)+.008*Math.random()-.11*(1-edge);
+ const glow=Math.exp(-((x-1.71)**2+(z-.04)**2)*4);
+ powder.add(x,y,z,snowTint.copy(iceTint).lerp(flameTint,glow**.69),(.032+Math.random()*.165+glow*.3)*edge);
+ if(i%29===0)lamplight.add(x,y+Math.random()**4*.46,z,0xffda89,Math.random()*.88*edge);
+}
+const drift=powder.object(procession,.012);
+const sparks=lamplight.object(procession,.012);
+function frameProcession(){
+ const wide=T.MathUtils.smoothstep(camera.aspect,.88,1.43);
+ const scale=.72+.22*wide;
+ procession.position.set(0,-1.965,1.14);
+ sleigh.root.position.set(-.61-.79*wide,0,.17);
+ sleigh.root.scale.setScalar(scale);
+ elf.root.position.set(1.55+.52*wide,0,.08);
+ elf.root.scale.setScalar(.84+.23*wide);
+ drift.scale.x=sparks.scale.x=.72+.28*wide;
+}
+tree.animations.push(time=>{
+ sleigh.animate(time);elf.animate(time);
+ sparks.position.y=.026*Math.sin(time*.76);
+});
 function build(id) {
   if(worlds.has(id))return worlds.get(id);
   const w=createWorld(id);
@@ -169,10 +205,10 @@ const mainTarget=new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloa
 const compositeScene=new T.Scene();
 const compositeCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
 const compositeMaterial=new T.ShaderMaterial({
- uniforms:{skyMap:sky.uniform,source:{value:mainTarget.texture},texel:{value:new T.Vector2(1/innerWidth,1/innerHeight)}},
+ uniforms:{opacity:{value:1},skyMap:sky.uniform,source:{value:mainTarget.texture},texel:{value:new T.Vector2(1/innerWidth,1/innerHeight)}},
  vertexShader:'varying vec2 uvScreen; void main(){uvScreen=uv;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:`
- uniform sampler2D source; uniform vec2 texel; varying vec2 uvScreen;
+ uniform float opacity; uniform sampler2D source; uniform vec2 texel; varying vec2 uvScreen;
  ${cosmosGLSL}
  vec3 highlights(vec2 at) {
    vec3 c=texture2D(source,at).rgb;
@@ -187,7 +223,7 @@ const compositeMaterial=new T.ShaderMaterial({
    vec3 farGlow=highlights(uvScreen+vec2(s.x,0.))+highlights(uvScreen-vec2(s.x,0.))
      +highlights(uvScreen+vec2(0.,s.y))+highlights(uvScreen-vec2(0.,s.y));
    vec3 background=cosmos(uvScreen,texel);
-   gl_FragColor=vec4(base+nearGlow*.088+farGlow*.029+background,1.);
+   gl_FragColor=vec4(base+nearGlow*.088+farGlow*.029+background,opacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }`,
@@ -205,7 +241,13 @@ const feedback=[0,1].map(()=>{
 });
 const portalScene=new T.Scene();
 const portalCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const portalMaterial=new T.MeshBasicMaterial({depthTest:false,depthWrite:false,transparent:true});
+// Match the sky, exposure and highlight filtering on both sides of the transition.
+const portalMaterial=new T.ShaderMaterial({
+  uniforms:{skyMap:sky.uniform,source:{value:null},texel:{value:new T.Vector2()},opacity:{value:1}},
+  vertexShader:'varying vec2 uvScreen; void main(){uvScreen=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:compositeMaterial.fragmentShader,
+  depthTest:false,depthWrite:false,transparent:true
+});
 const portalQuad=new T.Mesh(new T.PlaneGeometry(2,2),portalMaterial);portalScene.add(portalQuad);
 
 function setCamera(cam,state) {
@@ -233,8 +275,7 @@ function setGiftOpen(gift,value) {
  gift.rim.visible=gift.open>.80;
  if(gift.open>.12&&!gift.preview) {
   build(gift.id);
-  const target=new T.WebGLRenderTarget(512,512);
-  target.texture.colorSpace=T.SRGBColorSpace;
+  const target=new T.WebGLRenderTarget(512,512,{type:T.HalfFloatType});
   const material=new T.MeshBasicMaterial({map:target.texture,side:T.DoubleSide});
   const opening=new T.Mesh(new T.PlaneGeometry(.405,.345),material);
   opening.rotation.x=-Math.PI/2;opening.position.y=.155;
@@ -528,7 +569,7 @@ function refresh(){
 }
 function restore(){
  const s=states.get(current);
- Object.assign(s,{pitch:current==='1'?.32:0,yaw:0,zoom:7.1,vx:0,vy:0});
+ Object.assign(s,{pitch:tilt(current),yaw:0,zoom:7.1,vx:0,vy:0});
  hasInteracted=true;cancelGrabs();tap=drag=null;
 }
 function pointerMode(message=''){
@@ -653,7 +694,7 @@ for(const name of ['gesturestart','gesturechange','gestureend']){
  },{passive:false});
 }
 reducedMotion.addEventListener('change',refresh);
-refresh();opening.play();
+camera.aspect=innerWidth/innerHeight;frameProcession();refresh();opening.play();
 let nativeRatio=1,interactive=false,slowFrames=0,lastMotion=-Infinity,lastPointerMotion=-Infinity,previousYaw=0,previousPitch=0;
 function setResolution(ratio){
  renderer.setPixelRatio(ratio);
@@ -668,7 +709,7 @@ function resize(){
  renderer.setSize(innerWidth,innerHeight);
  setResolution(nativeRatio);
 
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();frameProcession();
 }
 addEventListener('resize',resize);resize();
 renderer.setAnimationLoop(now=>{
@@ -761,8 +802,10 @@ renderer.setAnimationLoop(now=>{
  if(transition){
   const u=T.MathUtils.clamp((now-transition.start)/950,0,1),ease=u*u*(3-2*u);
   const amount=transition.returning?1-ease:ease;
-  portalMaterial.map=transition.gift.preview.target.texture;
-  portalMaterial.opacity=transition.returning?Math.min(1,(1-u)*3):1;
+  const preview=transition.gift.preview.target;
+  portalMaterial.uniforms.source.value=preview.texture;
+  portalMaterial.uniforms.texel.value.set(1/preview.width,1/preview.height);
+  portalMaterial.uniforms.opacity.value=transition.returning?Math.min(1,(1-u)*3):1;
   const start=transition.screen;
   portalQuad.position.set((start.x*2-1)*(1-amount),(1-start.y*2)*(1-amount),0);
   portalQuad.scale.set(.06+.94*amount,.06+.94*amount,1);

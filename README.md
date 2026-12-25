@@ -1,8 +1,8 @@
 # 圣诞 · 粒子空间 / Christmas Particle Space
 
-从一片金色星尘开始。粒子写出 *Merry Christmas*，一道星光掠过，圣诞树随之亮起。旋转树身，找到五只藏着微缩世界的礼盒。
+从一片金色星尘开始。粒子写出 *Merry Christmas*，一道星光掠过，圣诞树随之亮起。圣诞老人从雪橇上挥手，提灯的小精灵在等两只驯鹿。旋转树身，找到五只藏着微缩世界的礼盒。
 
-Gold dust gathers into *Merry Christmas*. A spark sweeps across the lettering and lights up the tree. Rotate it to discover five gifts, each with a miniature world inside.
+Gold dust gathers into *Merry Christmas*. A spark sweeps across the lettering and lights up the tree. Santa waves from his sleigh as a little elf holds a lantern for the two reindeer. Rotate it to discover five gifts, each with a miniature world inside.
 
 ## 在线体验 / Live Demo
 
@@ -28,13 +28,13 @@ Built with static HTML and native JavaScript modules; no npm installation or bui
 
 ## 五个礼盒世界 / Five Gift Worlds
 
-| 世界 / World | 内容 / Contents |
-| --- | --- |
-| 星光 / Starlight | 立体星形粒子与环绕光流 / A dimensional particle star with orbiting streams |
-| 雪村 / Snow Village | 木屋、铁轨、行驶的小火车和摇摇木马 / Cabins, railway tracks, a moving train and a rocking horse |
-| 雪林 / Snow Forest | 雪树、球形粒子罩、冰枝和飘雪 / A snowy tree, spherical particle shell, icy branches and drifting snow |
-| 钟楼 / Bell Tower | 双钟、钟锤摆动及冲击光环 / Twin bells, swinging clappers and expanding impact rings |
-| 极光山谷 / Aurora Valley | 波动的极光帘、山脊和森林 / Flowing aurora curtains, mountain ridges and trees |
+| 预览 / Preview | 世界 / World | 内容 / Contents |
+| --- | --- | --- |
+| [![星光 / Starlight](docs/gift-1.jpg)](docs/gift-1.jpg) | 1 · 星光 / Starlight | 镶金折面星与悬浮晶体 / Gilded star with a floating crystal |
+| [![雪村 / Snow Village](docs/gift-2.jpg)](docs/gift-2.jpg) | 2 · 雪村 / Snow Village | 雪顶木屋、环线列车与摇马 / Snowy cottages, a working railway and a rocking horse |
+| [![雪林 / Snow Forest](docs/gift-3.jpg)](docs/gift-3.jpg) | 3 · 雪林 / Snow Forest | 雪景球里的雪人、挂霜松枝与飘雪 / A snowman and frost-covered firs inside a snow globe |
+| [![钟楼 / Bell Tower](docs/gift-4.jpg)](docs/gift-4.jpg) | 4 · 钟楼 / Bell Tower | 双铜钟、走动的指针与钟摆 / Twin brass bells, moving clock hands and a pendulum |
+| [![极光山谷 / Aurora Valley](docs/gift-5.jpg)](docs/gift-5.jpg) | 5 · 极光山谷 / Aurora Valley | 冰湖、山脊与缓缓起伏的极光 / A frozen lake beneath the mountains and shifting northern lights |
 
 ## 本地运行 / Run Locally
 
@@ -105,6 +105,20 @@ Choose 手势 (Gestures) at the top right and grant camera access. Keep your who
   按设备像素比渲染，上限为 2.5 倍和 820 万像素。连续操作时若帧率持续偏低，暂时降低渲染分辨率。主场景运动停止约 450 毫秒后恢复高清。  
   Rendering follows the device pixel ratio, capped at 2.5× and 8.2 megapixels. If performance drops during sustained interaction, resolution decreases temporarily and returns to full quality about 450 ms after motion stops in the main scene.
 
+## 重新生成礼盒模型 / Rebuilding the gift models
+
+五个世界的静态模型由 Blender 生成。脚本计算各个面的受光和环境遮蔽，导出网格与颜色。打开礼盒时，网页在模型表面生成粒子，并实时驱动列车、钟摆、落雪和极光。
+
+Blender builds the five static miniatures and bakes directional light and ambient occlusion into the mesh colors. On opening a gift, the browser samples particles on the model and animates the moving parts in real time.
+
+仅修改模型时需要 Blender。在项目根目录执行以下命令，可重新生成 `keepsakes.js`。已在 Blender 5.3.1 下测试。
+
+Blender is only needed to edit the models. Run this from the project root to regenerate `keepsakes.js`. Tested with Blender 5.3.1.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/gifts.py
+```
+
 ## 文件结构 / Project Structure
 
 ```text
@@ -116,6 +130,10 @@ deep-sky.webp          深空背景 / 2880 × 1800 sky texture
 overture.js            开场粒子与星光 / Opening particles and spark trail
 materials.js           受光贴图与字形蒙版 / Lighting texture and lettering mask
 winter.css             控件样式 / Controls
+sleigh.js              圣诞老人、双鹿和雪橇 / Santa, reindeer and sleigh
+elf.js                 提灯小精灵 / Lantern elf
+keepsakes.js           Blender 导出的礼盒网格 / Exported gift meshes
+tools/                 Blender 建模与烘焙脚本 / Blender generation and baking scripts
 christmas-worlds.js     五个礼盒世界 / Five gift worlds
 particle-art.js        粒子材质与造型 / Particle materials and geometry
 model/                 第三方运行时、模型和 WASM / Third-party runtime, model and WASM
