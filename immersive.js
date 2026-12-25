@@ -4,7 +4,19 @@ import {createCosmos,cosmosGLSL} from './cosmos.js';
 import {createOpening} from './overture.js?v=bill-stars';
 import * as T from './model/three.module.js';
 import {backing,Dust,particles,uniforms,quality,makeFir,makeGift,makeBell,surface,starShape,ground,orbitStreams} from './particle-art.js?v=bill-stars';
-import {populateWorld} from './christmas-worlds.js?v=winter-ride';
+// The five Blender meshes should never delay the opening or tree controls.
+let populateWorld,worldRequest,worldError=false;
+function preloadGifts(){
+ if(!worldRequest){
+   worldError=false;
+   worldRequest=import('./christmas-worlds.js?v=winter-ride').then(mod=>{
+     populateWorld=mod.populateWorld;
+   }).catch(()=>{
+     worldError=true;worldRequest=null;
+   });
+ }
+ return worldRequest;
+}
 
 const renderer=new T.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});
 renderer.setClearColor(0x000000);
@@ -268,6 +280,7 @@ function applyState(w) {
  }
 }
 function setGiftOpen(gift,value) {
+ if(value>0&&!populateWorld)return;
  gift.open=T.MathUtils.clamp(value,0,1);
  gift.lid.position.set(-gift.open*.10,.18+gift.open*.55,0);
  gift.lid.rotation.z=-gift.open*1.05;
@@ -438,8 +451,7 @@ function releaseGrab(hand,now=null) {
   if(gift===returnGift){
    startTransition(enteredGift,true);
   }else{
-   openingGift={gift,start:performance.now(),from:gift.open};
-   cancelGrabs();
+   enter(gift);cancelGrabs();
   }
  }else{
   hand.lastTap={gift:target.gift,time:now,x:hand.x,y:hand.y};
@@ -623,12 +635,19 @@ function rotate(dx,dy){
 function enter(gift){
  if(busy())return;
  if(gift===returnGift)startTransition(enteredGift,true);
- else openingGift={gift,start:performance.now(),from:gift.open};
+ else {
+   if(!populateWorld)preloadGifts();
+   openingGift={gift,start:populateWorld?performance.now():null,from:gift.open};
+ }
  tap=null;refresh();
 }
 function goBack(){if(!busy()&&current!=='tree')enter(returnGift)}
 back.onclick=goBack;
-document.querySelector('#reset').onclick=()=>{if(!busy())restore()};
+function cancelWaiting(){
+ if(openingGift?.start===null){openingGift=null;refresh();return true}
+ return false;
+}
+document.querySelector('#reset').onclick=()=>{if(!cancelWaiting()&&!busy())restore()};
 document.querySelector('#skip').onclick=opening.finish;
 replay.onclick=()=>{
  if(busy()||current!=='tree')return;
@@ -639,7 +658,7 @@ replay.onclick=()=>{
  opening.play();
 };
 addEventListener('keydown',e=>{
- if(e.key==='Escape'){if(opening.playing)opening.finish();else goBack()}
+ if(e.key==='Escape'){if(opening.playing)opening.finish();else if(!cancelWaiting())goBack()}
  if(!enabled()||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight')rotate(e.key==='ArrowLeft'?-.12:.12,0);
  if(e.key==='ArrowUp'||e.key==='ArrowDown')rotate(0,e.key==='ArrowUp'?-.1:.1);
@@ -694,7 +713,7 @@ for(const name of ['gesturestart','gesturechange','gestureend']){
  },{passive:false});
 }
 reducedMotion.addEventListener('change',refresh);
-camera.aspect=innerWidth/innerHeight;frameProcession();refresh();opening.play();
+camera.aspect=innerWidth/innerHeight;frameProcession();refresh();opening.play();preloadGifts();
 let nativeRatio=1,interactive=false,slowFrames=0,lastMotion=-Infinity,lastPointerMotion=-Infinity,previousYaw=0,previousPitch=0;
 function setResolution(ratio){
  renderer.setPixelRatio(ratio);
@@ -725,11 +744,18 @@ renderer.setAnimationLoop(now=>{
   error.textContent='未识别到手，请将整只手放进镜头，并先张开拇指和食指。';
  }
  if(openingGift){
-  const {gift,start:openedAt,from}=openingGift;
-  const progress=T.MathUtils.clamp((now-openedAt)/550,0,1);
-  setGiftOpen(gift,T.MathUtils.lerp(from,1,progress*progress*(3-2*progress)));
-  if(progress===1){
-   openingGift=null;startTransition(gift);
+  if(worldError){
+    openingGift=null;refresh();hint.textContent='礼盒加载失败，请刷新页面重试';
+  }else if(!populateWorld){
+    hint.textContent='正在加载礼盒…　点击复位可取消';
+  }else{
+    openingGift.start??=now;
+    const {gift,start:openedAt,from}=openingGift;
+    const progress=T.MathUtils.clamp((now-openedAt)/550,0,1);
+    setGiftOpen(gift,T.MathUtils.lerp(from,1,progress*progress*(3-2*progress)));
+    if(progress===1){
+     openingGift=null;startTransition(gift);
+    }
   }
  }
  const s=states.get(current),w=worlds.get(current);
